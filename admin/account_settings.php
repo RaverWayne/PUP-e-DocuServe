@@ -1,6 +1,8 @@
 <?php
 session_start();
 require_once '../config/db.php';
+require_once '../includes/profile_url.php';
+require_once "../includes/session_timeout.php";
 require_once 'csrf.php';
 
 if (!isset($_SESSION['admin_id']) || $_SESSION['admin_role'] !== 'admin') {
@@ -17,33 +19,70 @@ $stmt = $pdo->prepare("SELECT * FROM admins WHERE id = ?");
 $stmt->execute([$admin_id]);
 $admin = $stmt->fetch();
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+$max_size = 5 * 1024 * 1024; // 5MB
+
+// POST larger than post_max_size: PHP empties $_POST and $_FILES (CSRF token is lost too)
+$post_overflow = $_SERVER['REQUEST_METHOD'] === 'POST'
+    && empty($_POST) && empty($_FILES)
+    && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0;
+
+if ($post_overflow) {
+    $error = "The file is too large. Maximum allowed size is 5MB.";
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
-    // Profile photo upload
-    if (isset($_FILES['profile_photo']) && $_FILES['profile_photo']['error'] === UPLOAD_ERR_OK) {
-        $file    = $_FILES['profile_photo'];
-        $allowed = ['image/jpeg', 'image/jpg', 'image/png'];
-        $ext_ok  = in_array(strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)), ['jpg','jpeg','png']);
-        if (!in_array($file['type'], $allowed) || !$ext_ok) {
-            $error = "Only JPG/JPEG/PNG images are allowed.";
-        } elseif (!in_array((new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']), $allowed)) {
-            // Extension/browser-type checks above can both be spoofed by
-            // renaming a file — this checks the file's actual bytes.
-            $error = "The uploaded file's content doesn't match a valid image.";
-        } elseif ($file['size'] > 5 * 1024 * 1024) {
-            $error = "Photo must not exceed 5MB.";
+
+    if (isset($_FILES['profile_photo']) && $_FILES['profile_photo']['error'] !== UPLOAD_ERR_NO_FILE) {
+        $file = $_FILES['profile_photo'];
+        $ext  = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+
+        if ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE) {
+            $error = "The file is too large. Maximum allowed size is 5MB.";
+        } elseif ($file['error'] !== UPLOAD_ERR_OK) {
+            $error = "Upload failed. Please try again.";
+        } elseif ($file['size'] > $max_size) {
+            $error = "The file is too large. Maximum allowed size is 5MB.";
+        } elseif (!in_array($ext, ['jpg', 'jpeg', 'png'])
+            || !in_array((new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']), ['image/jpeg', 'image/png'])) {
+            $error = "Only JPG and PNG files are allowed.";
         } else {
-            if (!is_dir('../assets/uploads/')) mkdir('../assets/uploads/', 0755, true);
-            $filename = 'admin_' . $admin_id . '_' . time() . '.' . pathinfo($file['name'], PATHINFO_EXTENSION);
-            if (move_uploaded_file($file['tmp_name'], '../assets/uploads/' . $filename)) {
-                $pdo->prepare("UPDATE admins SET profile_photo = ? WHERE id = ?")->execute([$filename, $admin_id]);
-                $admin['profile_photo'] = $filename;
-                $success = "Profile photo updated.";
+            $cloudinary = getCloudinary();
+            if ($cloudinary !== null) {
+                try {
+                    $oldPhoto = $admin['profile_photo'] ?? '';
+
+                    $uploadResult = $cloudinary->uploadApi()->upload($file['tmp_name'], [
+                        'folder'          => 'edocuserve/profiles/admins',
+                        'type'            => 'upload',
+                        'public_id'       => 'admin_' . $admin_id . '_' . time(),
+                        'resource_type'   => 'image',
+                        'allowed_formats' => ['jpg', 'jpeg', 'png'],
+                    ]);
+                    $savedPath = $uploadResult['public_id'];
+                    $pdo->prepare("UPDATE admins SET profile_photo = ? WHERE id = ?")->execute([$savedPath, $admin_id]);
+                    $admin['profile_photo'] = $savedPath;
+                    $success = "Profile photo updated.";
+
+                    if ($oldPhoto && strpos($oldPhoto, 'edocuserve/') === 0 && $oldPhoto !== $savedPath) {
+                        try { $cloudinary->uploadApi()->destroy($oldPhoto, ['invalidate' => true]); } catch (\Exception $e) {}
+                    }
+                } catch (\Exception $e) {
+                    error_log('Admin photo upload failed: ' . $e->getMessage());
+                    $error = "Failed to upload photo. Please try again.";
+                }
+            } else {
+                $filename = 'admin_' . $admin_id . '_' . time() . '.' . $ext;
+                if (!is_dir('../assets/uploads/')) mkdir('../assets/uploads/', 0755, true);
+                if (move_uploaded_file($file['tmp_name'], '../assets/uploads/' . $filename)) {
+                    $pdo->prepare("UPDATE admins SET profile_photo = ? WHERE id = ?")->execute([$filename, $admin_id]);
+                    $admin['profile_photo'] = $filename;
+                    $success = "Profile photo updated.";
+                } else {
+                    $error = "Failed to upload photo. Please try again.";
+                }
             }
         }
     }
 
-    // Password change
     if (isset($_POST['old_password'])) {
         $old  = $_POST['old_password'] ?? '';
         $new  = $_POST['new_password'] ?? '';
@@ -53,8 +92,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = "All password fields are required.";
         } elseif (!password_verify($old, $admin['password'])) {
             $error = "Current password is incorrect.";
-        } elseif (strlen($new) < 6) {
-            $error = "New password must be at least 6 characters.";
+        } elseif (strlen($new) < 8) {
+            $error = "Password must be at least 8 characters.";
+        } elseif (!preg_match('/[A-Z]/', $new)) {
+            $error = "Password must include at least one uppercase letter.";
+        } elseif (!preg_match('/[a-z]/', $new)) {
+            $error = "Password must include at least one lowercase letter.";
+        } elseif (!preg_match('/[0-9]/', $new)) {
+            $error = "Password must include at least one number.";
         } elseif ($new !== $conf) {
             $error = "New passwords do not match.";
         } elseif ($old === $new) {
@@ -104,8 +149,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .form-control { font-size: 13px; border: 1px solid #ccc; border-radius: 4px; padding: 7px 10px; }
         .form-control:focus { border-color: var(--pup-red); box-shadow: 0 0 0 2px rgba(139,0,0,0.1); }
         .password-wrapper { position: relative; }
-        .password-wrapper .toggle-pass { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #aaa; font-size: 13px; }
+        .password-wrapper .toggle-pass { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #aaa; font-size: 13px; background: none; border: none; padding: 0; z-index: 5; }
         .password-wrapper .toggle-pass:hover { color: var(--pup-red); }
+        .password-wrapper .form-control { padding-right: 36px; }
+
+        .pwd-checklist { list-style: none; padding: 8px 12px; margin-top: 8px; margin-bottom: 0; font-size: 11px; background: #fafafa; border: 1px solid #eee; border-radius: 4px; }
+        .pwd-req { margin-bottom: 4px; display: flex; align-items: center; gap: 6px; color: #777; transition: all 0.2s; }
+        .pwd-req:last-child { margin-bottom: 0; }
+        .pwd-req.valid { color: #27ae60; font-weight: 600; }
+        .pwd-req.valid i { color: #27ae60; }
+        .pwd-req.invalid { color: #888; }
+        .pwd-req.invalid i { color: #bbb; }
         .btn-submit { background: var(--pup-red); color: white; border: none; padding: 8px 28px; border-radius: 5px; font-size: 13px; font-weight: 600; cursor: pointer; }
         .btn-submit:hover { background: #8B2020; }
         .footer-admin { background: white; border-top: 1px solid #eee; padding: 12px 24px; text-align: center; font-size: 12px; color: #aaa; }
@@ -113,32 +167,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body>
 
-<div class="sidebar">
-    <div class="sidebar-brand">
-        <img src="../assets/images/pup-logo.png" alt="PUP" onerror="this.style.display='none'">
-        <div class="sidebar-brand-text">PUP e-DocuServe <span>Biñan Campus</span></div>
-    </div>
-    <div class="sidebar-role"><i class="fas fa-user-shield me-2"></i>Admin Panel</div>
-    <nav class="sidebar-nav">
-        <div class="nav-section">Main</div>
-        <a href="index.php"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
-        <a href="manage_requests.php"><i class="fas fa-file-alt"></i> Manage Requests</a>
-        <a href="walkin_requests.php"><i class="fas fa-walking"></i> Walk-in Payments</a>
-        <div class="nav-section">Users</div>
-        <a href="students.php"><i class="fas fa-users"></i> Students</a>
-        <div class="nav-section">Account</div>
-        <a href="account_settings.php" class="active"><i class="fas fa-cog"></i> Account Settings</a>
-    </nav>
-    <div class="sidebar-footer">
-        <div style="margin-bottom:6px;">Logged in as <strong style="color:#ccc;"><?= htmlspecialchars($admin_name) ?></strong></div>
-        <a href="../auth/logout.php"><i class="fas fa-sign-out-alt me-1"></i>Logout</a>
-    </div>
-</div>
+<?php $current_page = 'account'; include 'sidebar.php'; ?>
 
 <div class="main-content">
     <div class="topbar">
         <div class="topbar-title"><i class="fas fa-cog me-2" style="color:var(--pup-red);"></i>Account Settings</div>
-        <div class="topbar-user">Welcome, <strong><?= htmlspecialchars($admin_name) ?></strong> &nbsp;|&nbsp; <?= date('F d, Y') ?></div>
+        <?php $account_href = 'account_settings.php'; include __DIR__ . '/../includes/admin_topbar.php'; ?>
     </div>
 
     <div class="page-content">
@@ -154,16 +188,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
         <?php endif; ?>
 
-        <!-- PROFILE INFO -->
         <div class="section-card" style="margin-bottom:16px;">
             <div class="section-header">Account Information</div>
             <div class="section-body">
                 <div style="display:flex; align-items:center; gap:20px; flex-wrap:wrap;">
-                    <!-- Profile Photo -->
                     <div style="text-align:center;">
-                        <?php $photo = $admin['profile_photo'] ?? null; ?>
-                        <?php if ($photo && file_exists("../assets/uploads/$photo")): ?>
-                            <img src="../assets/uploads/<?= htmlspecialchars($photo) ?>"
+                        <?php $photoUrl = getProfileUrl($admin['profile_photo'] ?? ''); ?>
+                        <?php if ($photoUrl): ?>
+                            <img src="<?= htmlspecialchars($photoUrl) ?>"
                                 style="width:80px; height:80px; border-radius:50%; object-fit:cover; border:2px solid #ddd;">
                         <?php else: ?>
                             <div style="width:80px; height:80px; border-radius:50%; background:#e0e0e0; display:flex; align-items:center; justify-content:center; font-size:28px; color:#aaa;">
@@ -171,13 +203,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             </div>
                         <?php endif; ?>
                     </div>
-                    <!-- Name & Email -->
                     <div>
                         <div style="font-size:16px; font-weight:700; color:#333;"><?= htmlspecialchars($admin['name']) ?></div>
                         <div style="font-size:13px; color:#888; margin-top:2px;"><?= htmlspecialchars($admin['email']) ?></div>
                         <span class="badge bg-danger mt-1" style="font-size:11px;">Admin</span>
                     </div>
-                    <!-- Upload Photo -->
                     <div style="margin-left:auto;">
                         <form method="POST" enctype="multipart/form-data">
                             <?= csrf_field() ?>
@@ -185,7 +215,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 Update Profile Photo
                             </label>
                             <div style="display:flex; gap:6px; align-items:center;">
-                                <input type="file" name="profile_photo" accept=".jpg,.jpeg,.png"
+                                <input type="file" name="profile_photo" id="photoInput" accept=".jpg,.jpeg,.png"
                                     class="form-control" style="font-size:12px; padding:4px 8px; width:220px;">
                                 <button type="submit" class="btn-submit" style="padding:5px 14px; font-size:12px;">
                                     <i class="fas fa-upload me-1"></i>Upload
@@ -198,32 +228,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
         </div>
 
-        <!-- CHANGE PASSWORD -->
         <div class="section-card">
             <div class="section-header">Change Password</div>
             <div class="section-body">
                 <form method="POST">
                     <?= csrf_field() ?>
                     <div class="mb-3">
-                        <label class="form-label">Current Password <span style="color:var(--pup-red);">*</span></label>
+                        <label for="oldPass" class="form-label">Current Password <span style="color:var(--pup-red);" aria-hidden="true">*</span></label>
                         <div class="password-wrapper">
-                            <input type="password" name="old_password" id="oldPass" class="form-control" placeholder="Current Password">
-                            <i class="fas fa-eye toggle-pass" onclick="togglePass('oldPass', this)"></i>
+                            <input type="password" name="old_password" id="oldPass" class="form-control" placeholder="Current Password" required aria-required="true">
+                            <button type="button" class="toggle-pass" id="toggleOldPassBtn" aria-label="Toggle current password visibility">
+                                <i class="fas fa-eye" id="toggleOldPassIcon"></i>
+                            </button>
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">New Password <span style="color:var(--pup-red);">*</span></label>
+                        <label for="newPass" class="form-label">New Password <span style="color:var(--pup-red);" aria-hidden="true">*</span></label>
                         <div class="password-wrapper">
-                            <input type="password" name="new_password" id="newPass" class="form-control" placeholder="New Password">
-                            <i class="fas fa-eye toggle-pass" onclick="togglePass('newPass', this)"></i>
+                            <input type="password" name="new_password" id="newPass" class="form-control" placeholder="New Password" required aria-required="true" aria-describedby="pwdChecklist" autocomplete="new-password">
+                            <button type="button" class="toggle-pass" id="toggleNewPassBtn" aria-label="Toggle new password visibility">
+                                <i class="fas fa-eye" id="toggleNewPassIcon"></i>
+                            </button>
                         </div>
-                        <div style="font-size:11px; color:#888; margin-top:3px;">Minimum 6 characters.</div>
+                        <ul class="pwd-checklist" id="pwdChecklist" aria-live="polite">
+                            <li id="req-len" class="pwd-req invalid"><i class="fas fa-circle-xmark"></i> At least 8 characters</li>
+                            <li id="req-upper" class="pwd-req invalid"><i class="fas fa-circle-xmark"></i> At least 1 uppercase letter (A-Z)</li>
+                            <li id="req-lower" class="pwd-req invalid"><i class="fas fa-circle-xmark"></i> At least 1 lowercase letter (a-z)</li>
+                            <li id="req-num" class="pwd-req invalid"><i class="fas fa-circle-xmark"></i> At least 1 number (0-9)</li>
+                            <li id="req-match" class="pwd-req invalid"><i class="fas fa-circle-xmark"></i> Passwords match</li>
+                        </ul>
                     </div>
                     <div class="mb-4">
-                        <label class="form-label">Confirm New Password <span style="color:var(--pup-red);">*</span></label>
+                        <label for="confPass" class="form-label">Confirm New Password <span style="color:var(--pup-red);" aria-hidden="true">*</span></label>
                         <div class="password-wrapper">
-                            <input type="password" name="confirm_password" id="confPass" class="form-control" placeholder="Confirm New Password">
-                            <i class="fas fa-eye toggle-pass" onclick="togglePass('confPass', this)"></i>
+                            <input type="password" name="confirm_password" id="confPass" class="form-control" placeholder="Confirm New Password" required aria-required="true" autocomplete="new-password">
+                            <button type="button" class="toggle-pass" id="toggleConfPassBtn" aria-label="Toggle confirm password visibility">
+                                <i class="fas fa-eye" id="toggleConfPassIcon"></i>
+                            </button>
                         </div>
                     </div>
                     <button type="submit" class="btn-submit"><i class="fas fa-save me-2"></i>Save Changes</button>
@@ -239,12 +280,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-function togglePass(id, icon) {
-    const input = document.getElementById(id);
-    input.type = input.type === 'password' ? 'text' : 'password';
-    icon.classList.toggle('fa-eye');
-    icon.classList.toggle('fa-eye-slash');
+function makeToggle(btnId, iconId, inputId) {
+    document.getElementById(btnId)?.addEventListener('click', function () {
+        const inp = document.getElementById(inputId);
+        const icon = document.getElementById(iconId);
+        if (inp && icon) {
+            const isPassword = inp.type === 'password';
+            inp.type = isPassword ? 'text' : 'password';
+            icon.classList.toggle('fa-eye', !isPassword);
+            icon.classList.toggle('fa-eye-slash', isPassword);
+        }
+    });
 }
+makeToggle('toggleOldPassBtn', 'toggleOldPassIcon', 'oldPass');
+makeToggle('toggleNewPassBtn', 'toggleNewPassIcon', 'newPass');
+makeToggle('toggleConfPassBtn', 'toggleConfPassIcon', 'confPass');
+
+const pwdInput = document.getElementById('newPass');
+const confirmInput = document.getElementById('confPass');
+
+function updatePwdRequirement(elemId, isValid) {
+    const elem = document.getElementById(elemId);
+    if (!elem) return;
+    const icon = elem.querySelector('i');
+    if (isValid) {
+        elem.classList.remove('invalid');
+        elem.classList.add('valid');
+        if (icon) icon.className = 'fas fa-circle-check';
+    } else {
+        elem.classList.remove('valid');
+        elem.classList.add('invalid');
+        if (icon) icon.className = 'fas fa-circle-xmark';
+    }
+}
+
+function checkPasswordComplexity() {
+    if (!pwdInput) return;
+    const val = pwdInput.value;
+    const confVal = confirmInput ? confirmInput.value : '';
+
+    updatePwdRequirement('req-len', val.length >= 8);
+    updatePwdRequirement('req-upper', /[A-Z]/.test(val));
+    updatePwdRequirement('req-lower', /[a-z]/.test(val));
+    updatePwdRequirement('req-num', /[0-9]/.test(val));
+    updatePwdRequirement('req-match', val.length > 0 && val === confVal);
+}
+
+if (pwdInput) pwdInput.addEventListener('input', checkPasswordComplexity);
+if (confirmInput) confirmInput.addEventListener('input', checkPasswordComplexity);
+</script>
+<script>
+document.getElementById('photoInput')?.addEventListener('change', function () {
+    const f = this.files[0];
+    if (!f) return;
+    if (f.size > 5 * 1024 * 1024) {
+        alert('The file is too large. Maximum allowed size is 5MB.');
+        this.value = '';
+    } else if (!/\.(jpe?g|png)$/i.test(f.name)) {
+        alert('Only JPG and PNG files are allowed.');
+        this.value = '';
+    }
+});
 </script>
 </body>
 </html>

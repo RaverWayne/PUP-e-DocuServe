@@ -1,12 +1,31 @@
 <?php
 session_start();
 require_once '../config/db.php';
+require_once '../includes/mailer.php';
+require_once __DIR__ . '/csrf.php';
 
-$errors  = [];
-$success = false;
+$errors = [];
+
+$current_year = date('Y');
+$years        = range($current_year, 2010);
+
+$courses = [
+    'BACHELOR OF SCIENCE IN PSYCHOLOGY',
+    'BACHELOR OF SECONDARY EDUCATION MAJOR IN ENGLISH',
+    'BACHELOR OF SECONDARY EDUCATION MAJOR IN SOCIAL STUDIES',
+    'BACHELOR OF ELEMENTARY EDUCATION',
+    'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY',
+    'BACHELOR OF SCIENCE IN COMPUTER ENGINEERING',
+    'BACHELOR OF SCIENCE IN INDUSTRIAL ENGINEERING',
+    'BACHELOR OF SCIENCE IN BUSINESS ADMINISTRATION MAJOR IN HUMAN RESOURCE MANAGEMENT',
+    'DIPLOMA IN COMPUTER ENGINEERING TECHNOLOGY',
+    'DIPLOMA IN INFORMATION TECHNOLOGY',
+];
+
+$suffix_options = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // --- Collect inputs ---
+    csrf_verify();
     $student_number  = trim($_POST['student_number'] ?? '');
     $email           = trim($_POST['email'] ?? '');
     $confirm_email   = trim($_POST['confirm_email'] ?? '');
@@ -18,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $middle_name     = trim($_POST['middle_name'] ?? '');
     $suffix_select   = $_POST['suffix_select'] ?? '';
     $suffix_custom   = trim($_POST['suffix_custom'] ?? '');
-    $dob             = $_POST['date_of_birth'] ?? '';
+    $dob             = trim($_POST['date_of_birth'] ?? '');
     $address         = trim($_POST['address'] ?? '');
     $program_status  = $_POST['program_status'] ?? 'Undergraduate';
     $course          = trim($_POST['course'] ?? '');
@@ -29,7 +48,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $elementary      = trim($_POST['elementary'] ?? '');
     $elem_year_grad  = $_POST['elem_year_grad'] ?? '';
 
-    // Resolve suffix: custom overrides dropdown if filled
     $suffix_final = '';
     if (!empty($suffix_custom)) {
         $suffix_final = $suffix_custom;
@@ -37,11 +55,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $suffix_final = $suffix_select;
     }
 
-    // -------------------------------------------------------
-    // VALIDATIONS
-    // -------------------------------------------------------
-
-    // 1. Student Number — required, format YYYY-XXXXX-BN-0
     if (empty($student_number)) {
         $errors[] = "Student Number is required.";
     } elseif (!preg_match('/^\d{4}-\d{5}-BN-0$/', $student_number)) {
@@ -54,7 +67,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // 2. Email
     if (empty($email)) {
         $errors[] = "Email address is required.";
     } elseif (strtolower($email) === 'n/a') {
@@ -71,16 +83,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // 3. Password
     if (empty($password)) {
         $errors[] = "Password is required.";
-    } elseif (strlen($password) < 6) {
-        $errors[] = "Password must be at least 6 characters.";
+    } elseif (strlen($password) < 8) {
+        $errors[] = "Password must be at least 8 characters.";
+    } elseif (!preg_match('/[A-Z]/', $password)) {
+        $errors[] = "Password must contain at least one uppercase letter (A-Z).";
+    } elseif (!preg_match('/[a-z]/', $password)) {
+        $errors[] = "Password must contain at least one lowercase letter (a-z).";
+    } elseif (!preg_match('/[0-9]/', $password)) {
+        $errors[] = "Password must contain at least one number (0-9).";
     } elseif ($password !== $confirm_pass) {
         $errors[] = "Passwords do not match.";
     }
 
-    // 4. Mobile Number — required, exactly 11 numeric digits, no N/A
     if (empty($mobile)) {
         $errors[] = "Mobile number is required.";
     } elseif (strtolower($mobile) === 'n/a') {
@@ -89,82 +105,114 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = "Mobile number must be exactly 11 numeric digits (e.g. 09171234567).";
     }
 
-    // 5. Name fields
     if (empty($last_name))  $errors[] = "Last name is required.";
     if (empty($first_name)) $errors[] = "First name is required.";
 
-    // 6. Middle Name — required; "N/A" accepted if no middle name
     if (empty($middle_name)) {
         $errors[] = "Middle name is required. Enter \"N/A\" if you have no middle name.";
     }
 
-    // 7. Date of Birth — required
+    // Date of birth: must be a real Y-m-d date with a 4-digit year
     if (empty($dob)) {
         $errors[] = "Date of birth is required.";
+    } else {
+        $d     = DateTime::createFromFormat('Y-m-d', $dob);
+        $valid = $d && $d->format('Y-m-d') === $dob;
+
+        if (!$valid) {
+            $errors[] = "Date of birth is invalid. Please use a 4-digit year.";
+        } elseif ($d > new DateTime('today')) {
+            $errors[] = "Date of birth cannot be in the future.";
+        } elseif ((int)$d->format('Y') < 1920) {
+            $errors[] = "Date of birth year must be 1920 or later.";
+        }
     }
 
-    // 8. Other required fields
-    if (empty($address))      $errors[] = "Permanent address is required.";
-    if (empty($course))       $errors[] = "Course/Program is required.";
-    if (empty($high_school))  $errors[] = "High school name is required.";
-    if (empty($elementary))   $errors[] = "Elementary school name is required.";
+    if (empty($address)) $errors[] = "Permanent address is required.";
 
-    // -------------------------------------------------------
-    // INSERT (only if no errors)
-    // -------------------------------------------------------
+    if (empty($course)) {
+        $errors[] = "Course/Program is required.";
+    } elseif (!in_array($course, $courses, true)) {
+        $errors[] = "Please select a valid Course/Program.";
+    }
+
+    if (empty($year_admitted)) {
+        $errors[] = "Year admitted is required.";
+    }
+
     if (empty($errors)) {
-        $hashed_password = password_hash($password, PASSWORD_BCRYPT);
+        try {
+            $hashed_password = password_hash($password, PASSWORD_BCRYPT);
 
-        $stmt = $pdo->prepare("
-            INSERT INTO users (
-                student_number, last_name, first_name, middle_name, suffix,
-                email, password, date_of_birth, address,
-                mobile_number, course,
-                year_admitted, admitted_as, program_status,
-                high_school, hs_year_grad, elementary, elem_year_grad,
-                status, verification_status
-            ) VALUES (
-                ?, ?, ?, ?, ?,
-                ?, ?, ?, ?,
-                ?, ?,
-                ?, ?, ?,
-                ?, ?, ?, ?,
-                'Active', 'Pending Verification'
-            )
-        ");
+            // Store all form data as JSON — do NOT insert into users yet.
+            // The user row is only created after they click the verification link.
+            $formData = json_encode([
+                'student_number' => $student_number,
+                'last_name'      => $last_name,
+                'first_name'     => $first_name,
+                'middle_name'    => $middle_name,
+                'suffix'         => $suffix_final ?: null,
+                'email'          => $email,
+                'password'       => $hashed_password,
+                'date_of_birth'  => $dob,
+                'address'        => $address,
+                'mobile_number'  => $mobile,
+                'course'         => $course,
+                'year_admitted'  => $year_admitted ?: null,
+                'admitted_as'    => $admitted_as,
+                'program_status' => $program_status,
+                'high_school'    => $high_school,
+                'hs_year_grad'   => $hs_year_grad ?: null,
+                'elementary'     => $elementary,
+                'elem_year_grad' => $elem_year_grad ?: null,
+            ]);
 
-        $stmt->execute([
-            $student_number, $last_name, $first_name, $middle_name,
-            $suffix_final ?: null,
-            $email, $hashed_password, $dob, $address,
-            $mobile, $course,
-            $year_admitted ?: null, $admitted_as, $program_status,
-            $high_school, $hs_year_grad ?: null,
-            $elementary, $elem_year_grad ?: null
-        ]);
+            $token     = bin2hex(random_bytes(32)); // 64-char secure token
+            $expiresAt = date('Y-m-d H:i:s', strtotime('+24 hours'));
 
-        header("Location: login.php?registered=1");
-        exit();
+            // INSERT or replace if same email re-submits before expiry
+            $pdo->prepare("
+                INSERT INTO email_verifications (token, student_number, email, form_data, expires_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE
+                    token          = VALUES(token),
+                    student_number = VALUES(student_number),
+                    form_data      = VALUES(form_data),
+                    expires_at     = VALUES(expires_at)
+            ")->execute([$token, $student_number, $email, $formData, $expiresAt]);
+
+            $scheme    = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+            $host      = $_SERVER['HTTP_HOST'] ?? 'localhost';
+            // Derive base path from current script so this works on both
+            // localhost/edocuserve/ and Railway's root path.
+            $scriptDir = rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\');
+            $basePath  = rtrim(dirname($scriptDir), '/\\'); // one level up from /auth
+            $verifyUrl = $scheme . '://' . $host . $basePath . '/auth/verify_email.php?token=' . urlencode($token);
+
+            // Send verification email — failure must never block the page
+            try {
+                sendMail($pdo, $email, $first_name,
+                    'Verify Your Email — PUP e-DocuServe',
+                    emailVerifyAddress($first_name, $verifyUrl));
+            } catch (Throwable $e) {
+                error_log('Verification email send failed: ' . $e->getMessage());
+            }
+
+        } catch (PDOException $e) {
+            error_log('Email verification store failed: ' . $e->getMessage());
+            if ($e->getCode() === '23000') {
+                $errors[] = "This Student Number or email is already registered.";
+            } else {
+                $errors[] = "Registration failed. Please check your details and try again.";
+            }
+        }
+
+        if (empty($errors)) {
+            header("Location: login.php?verify_sent=1");
+            exit();
+        }
     }
 }
-
-$current_year = date('Y');
-$years        = range($current_year, 1990);
-
-$courses = [
-    'BACHELOR OF SCIENCE IN PSYCHOLOGY',
-    'BACHELOR OF SECONDARY EDUCATION MAJOR IN ENGLISH',
-    'BACHELOR OF SECONDARY EDUCATION MAJOR IN SOCIAL STUDIES',
-    'BACHELOR OF ELEMENTARY EDUCATION',
-    'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY',
-    'BACHELOR OF SCIENCE IN COMPUTER ENGINEERING',
-    'BACHELOR OF SCIENCE IN INDUSTRIAL ENGINEERING',
-    'BACHELOR OF SCIENCE IN BUSINESS ADMINISTRATION MAJOR IN HUMAN RESOURCE MANAGEMENT',
-    'DIPLOMA IN COMPUTER ENGINEERING TECHNOLOGY',
-    'DIPLOMA IN INFORMATION TECHNOLOGY',
-];
-
-$suffix_options = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -348,11 +396,52 @@ $suffix_options = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
         .suffix-wrapper { display: flex; gap: 8px; }
         .suffix-wrapper select { flex: 0 0 120px; }
         .suffix-wrapper input  { flex: 1; }
+
+        .password-wrapper { position: relative; }
+        .password-wrapper .toggle-pass {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            cursor: pointer;
+            color: #999;
+            font-size: 13px;
+            z-index: 5;
+            background: none;
+            border: none;
+            padding: 0;
+        }
+        .password-wrapper .toggle-pass:hover { color: var(--pup-red); }
+        .password-wrapper .form-control { padding-right: 36px; }
+
+        .pwd-checklist {
+            list-style: none;
+            padding-left: 0;
+            margin-top: 8px;
+            margin-bottom: 0;
+            font-size: 11px;
+            background: #fafafa;
+            border: 1px solid #eee;
+            border-radius: 4px;
+            padding: 8px 12px;
+        }
+        .pwd-req {
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: #777;
+            transition: all 0.2s;
+        }
+        .pwd-req:last-child { margin-bottom: 0; }
+        .pwd-req.valid { color: #27ae60; font-weight: 600; }
+        .pwd-req.valid i { color: #27ae60; }
+        .pwd-req.invalid { color: #888; }
+        .pwd-req.invalid i { color: #bbb; }
     </style>
 </head>
 <body>
 
-<!-- NAVBAR -->
 <nav class="navbar-pup">
     <a href="../index.php" class="brand">
         <img src="../assets/images/pup-logo.png" alt="PUP Logo" onerror="this.style.display='none'">
@@ -369,7 +458,7 @@ $suffix_options = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
 <div class="register-wrapper">
 
     <div class="register-notice">
-        For <strong>Bachelor's Degree Students/Graduates of PUP Biñan Campus Only.</strong>
+         <strong>For all students and graduates of PUP Biñan Campus, including bachelor’s degree and diploma programs.</strong>
     </div>
 
     <p class="text-muted mb-1" style="font-size:13px;">Use the form below to create a new account.</p>
@@ -387,61 +476,84 @@ $suffix_options = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
         </div>
     <?php endif; ?>
 
-    <?php if (!$success): ?>
     <form method="POST" action="">
+        <?= csrf_field() ?>
         <div class="row g-4">
 
-            <!-- LEFT COLUMN -->
             <div class="col-md-6">
 
-                <!-- Account Information -->
                 <div class="section-card">
                     <div class="section-header">Account Information</div>
                     <div class="section-body">
 
                         <!-- Student Number FIRST (per spec) -->
                         <div class="mb-3">
-                            <label class="form-label">Student Number <span class="req">*</span></label>
-                            <input type="text" name="student_number" class="form-control"
+                            <label for="student_number" class="form-label">Student Number <span class="req">*</span></label>
+                            <input type="text" id="student_number" name="student_number" class="form-control"
                                 placeholder="e.g. 2023-00001-BN-0"
+                                aria-required="true"
+                                aria-describedby="snHint"
                                 value="<?= htmlspecialchars($_POST['student_number'] ?? '') ?>">
-                            <div class="field-hint">Format: YYYY-XXXXX-BN-0</div>
+                            <div id="snHint" class="field-hint">Format: YYYY-XXXXX-BN-0</div>
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label">Email Address <span class="req">*</span></label>
-                            <input type="email" name="email" class="form-control" placeholder="Email"
+                            <label for="email" class="form-label">Email Address <span class="req">*</span></label>
+                            <input type="email" id="email" name="email" class="form-control" placeholder="Email"
+                                aria-required="true"
+                                aria-describedby="emailHint"
                                 value="<?= htmlspecialchars($_POST['email'] ?? '') ?>">
-                            <div class="field-hint warn">
-                                Please DO NOT use the email address of another PUP student.
-                            </div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Confirm Email <span class="req">*</span></label>
-                            <input type="email" name="confirm_email" class="form-control" placeholder="Repeat Email"
+                            <label for="confirm_email" class="form-label">Confirm Email <span class="req">*</span></label>
+                            <input type="email" id="confirm_email" name="confirm_email" class="form-control" placeholder="Repeat Email"
+                                aria-required="true"
                                 value="<?= htmlspecialchars($_POST['confirm_email'] ?? '') ?>">
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Password <span class="req">*</span></label>
-                            <input type="password" name="password" class="form-control" placeholder="Password">
+                            <label for="password" class="form-label">Password <span class="req">*</span></label>
+                            <div class="password-wrapper">
+                                <input type="password" id="password" name="password" class="form-control" placeholder="Password"
+                                    aria-required="true"
+                                    aria-describedby="pwdChecklist"
+                                    autocomplete="new-password">
+                                <button type="button" class="toggle-pass" id="togglePasswordBtn" aria-label="Toggle password visibility">
+                                    <i class="fas fa-eye" id="togglePasswordIcon"></i>
+                                </button>
+                            </div>
+                            <ul class="pwd-checklist" id="pwdChecklist" aria-live="polite">
+                                <li id="req-len" class="pwd-req invalid"><i class="fas fa-circle-xmark"></i> At least 8 characters</li>
+                                <li id="req-upper" class="pwd-req invalid"><i class="fas fa-circle-xmark"></i> At least 1 uppercase letter (A-Z)</li>
+                                <li id="req-lower" class="pwd-req invalid"><i class="fas fa-circle-xmark"></i> At least 1 lowercase letter (a-z)</li>
+                                <li id="req-num" class="pwd-req invalid"><i class="fas fa-circle-xmark"></i> At least 1 number (0-9)</li>
+                                <li id="req-match" class="pwd-req invalid"><i class="fas fa-circle-xmark"></i> Passwords match</li>
+                            </ul>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Confirm Password <span class="req">*</span></label>
-                            <input type="password" name="confirm_password" class="form-control" placeholder="Repeat Password">
+                            <label for="confirm_password" class="form-label">Confirm Password <span class="req">*</span></label>
+                            <div class="password-wrapper">
+                                <input type="password" id="confirm_password" name="confirm_password" class="form-control" placeholder="Repeat Password"
+                                    aria-required="true"
+                                    autocomplete="new-password">
+                                <button type="button" class="toggle-pass" id="toggleConfirmBtn" aria-label="Toggle confirm password visibility">
+                                    <i class="fas fa-eye" id="toggleConfirmIcon"></i>
+                                </button>
+                            </div>
                         </div>
                         <div class="mb-0">
-                            <label class="form-label">Mobile Number <span class="req">*</span></label>
-                            <input type="text" name="mobile_number" class="form-control"
+                            <label for="mobile_number" class="form-label">Mobile Number <span class="req">*</span></label>
+                            <input type="text" id="mobile_number" name="mobile_number" class="form-control"
                                 placeholder="e.g. 09171234567"
                                 maxlength="11"
+                                aria-required="true"
+                                aria-describedby="mobileHint"
                                 value="<?= htmlspecialchars($_POST['mobile_number'] ?? '') ?>">
-                            <div class="field-hint">11 digits, numbers only.</div>
+                            <div id="mobileHint" class="field-hint">11 digits, numbers only.</div>
                         </div>
 
                     </div>
                 </div>
 
-                <!-- Educational Information -->
                 <div class="section-card">
                     <div class="section-header">Educational Information</div>
                     <div class="section-body">
@@ -467,8 +579,8 @@ $suffix_options = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
                             <select name="course" class="form-select">
                                 <option value="">-- Select Course --</option>
                                 <?php foreach ($courses as $c): ?>
-                                    <option value="<?= $c ?>" <?= (isset($_POST['course']) && $_POST['course'] === $c) ? 'selected' : '' ?>>
-                                        <?= $c ?>
+                                    <option value="<?= htmlspecialchars($c) ?>" <?= (isset($_POST['course']) && $_POST['course'] === $c) ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($c) ?>
                                     </option>
                                 <?php endforeach; ?>
                             </select>
@@ -498,12 +610,12 @@ $suffix_options = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
 
                         <div class="row mb-3">
                             <div class="col-8">
-                                <label class="form-label">High School Graduated From <span class="req">*</span></label>
+                                <label class="form-label">High School Graduated From</label>
                                 <input type="text" name="high_school" class="form-control" placeholder="High School"
                                     value="<?= htmlspecialchars($_POST['high_school'] ?? '') ?>">
                             </div>
                             <div class="col-4">
-                                <label class="form-label">Year Graduated <span class="req">*</span></label>
+                                <label class="form-label">Year Graduated</label>
                                 <select name="hs_year_grad" class="form-select">
                                     <option value="">Year</option>
                                     <?php foreach ($years as $y): ?>
@@ -517,12 +629,12 @@ $suffix_options = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
 
                         <div class="row mb-0">
                             <div class="col-8">
-                                <label class="form-label">Elementary School Graduated From <span class="req">*</span></label>
+                                <label class="form-label">Elementary School Graduated From</label>
                                 <input type="text" name="elementary" class="form-control" placeholder="Elementary School"
                                     value="<?= htmlspecialchars($_POST['elementary'] ?? '') ?>">
                             </div>
                             <div class="col-4">
-                                <label class="form-label">Year Graduated <span class="req">*</span></label>
+                                <label class="form-label">Year Graduated</label>
                                 <select name="elem_year_grad" class="form-select">
                                     <option value="">Year</option>
                                     <?php foreach ($years as $y): ?>
@@ -539,10 +651,8 @@ $suffix_options = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
 
             </div><!-- /LEFT COLUMN -->
 
-            <!-- RIGHT COLUMN -->
             <div class="col-md-6">
 
-                <!-- Personal Information -->
                 <div class="section-card">
                     <div class="section-header">Personal Information</div>
                     <div class="section-body">
@@ -559,7 +669,6 @@ $suffix_options = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
                                 value="<?= htmlspecialchars($_POST['first_name'] ?? '') ?>">
                         </div>
 
-                        <!-- Middle Name — required; N/A accepted -->
                         <div class="mb-3">
                             <label class="form-label">Middle Name (while in PUP) <span class="req">*</span></label>
                             <input type="text" name="middle_name" class="form-control"
@@ -571,7 +680,6 @@ $suffix_options = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
                             </div>
                         </div>
 
-                        <!-- Suffix — dropdown + custom text fallback -->
                         <div class="mb-3">
                             <label class="form-label">Suffix <span style="color:#aaa; font-weight:400;">(optional)</span></label>
                             <div class="suffix-wrapper">
@@ -595,6 +703,7 @@ $suffix_options = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
                         <div class="mb-3">
                             <label class="form-label">Date of Birth <span class="req">*</span></label>
                             <input type="date" name="date_of_birth" class="form-control"
+                                min="1920-01-01" max="<?= date('Y-m-d') ?>"
                                 value="<?= htmlspecialchars($_POST['date_of_birth'] ?? '') ?>">
                         </div>
 
@@ -608,15 +717,14 @@ $suffix_options = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
                     </div>
                 </div>
 
-                <!-- Terms & Submit -->
                 <div class="section-card">
                     <div class="section-body">
                         <div class="form-check mb-3">
                             <input class="form-check-input" type="checkbox" id="agreeTerms" name="agree_terms" required>
                             <label class="form-check-label" for="agreeTerms" style="font-size:12px;">
                                 I am a student/graduate of PUP Biñan Campus and I agree to the
-                                <a href="#" style="color: var(--pup-red);">Terms of Use</a> and
-                                <a href="#" style="color: var(--pup-red);">Privacy Statement</a>.
+                                <a href="#" data-bs-toggle="modal" data-bs-target="#termsModal" style="color: var(--pup-red);">Terms of Use</a> and
+                                <a href="#" data-bs-toggle="modal" data-bs-target="#privacyModal" style="color: var(--pup-red);">Privacy Statement</a>.
                             </label>
                         </div>
                         <button type="submit" class="btn-submit w-100">
@@ -631,19 +739,17 @@ $suffix_options = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
             </div><!-- /RIGHT COLUMN -->
         </div>
     </form>
-    <?php endif; ?>
 
 </div><!-- /register-wrapper -->
 
-<!-- FOOTER -->
 <div class="footer-pup">
     © <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus |
-    <a href="#">Terms of Use</a> | <a href="#">Privacy Statement</a>
+    <a href="#" data-bs-toggle="modal" data-bs-target="#termsModal">Terms of Use</a> |
+    <a href="#" data-bs-toggle="modal" data-bs-target="#privacyModal">Privacy Statement</a>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-    // Show custom suffix text input when "Other..." is selected
     const suffixSelect = document.getElementById('suffixSelect');
     const suffixCustom = document.getElementById('suffixCustom');
 
@@ -664,10 +770,67 @@ $suffix_options = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
         suffixCustom.style.display = 'block';
     }
 
-    // Mobile number: restrict to digits only
-    document.querySelector('input[name="mobile_number"]').addEventListener('input', function () {
+    document.querySelector('input[name="mobile_number"]')?.addEventListener('input', function () {
         this.value = this.value.replace(/\D/g, '').slice(0, 11);
     });
+
+    function setupPassToggle(btnId, iconId, inputId) {
+        const btn = document.getElementById(btnId);
+        const icon = document.getElementById(iconId);
+        const input = document.getElementById(inputId);
+        if (btn && icon && input) {
+            btn.addEventListener('click', function () {
+                const isPassword = input.type === 'password';
+                input.type = isPassword ? 'text' : 'password';
+                icon.classList.toggle('fa-eye', !isPassword);
+                icon.classList.toggle('fa-eye-slash', isPassword);
+            });
+        }
+    }
+    setupPassToggle('togglePasswordBtn', 'togglePasswordIcon', 'password');
+    setupPassToggle('toggleConfirmBtn', 'toggleConfirmIcon', 'confirm_password');
+
+    const pwdInput = document.getElementById('password');
+    const confirmInput = document.getElementById('confirm_password');
+
+    function updatePwdRequirement(elemId, isValid) {
+        const elem = document.getElementById(elemId);
+        if (!elem) return;
+        const icon = elem.querySelector('i');
+        if (isValid) {
+            elem.classList.remove('invalid');
+            elem.classList.add('valid');
+            if (icon) {
+                icon.className = 'fas fa-circle-check';
+            }
+        } else {
+            elem.classList.remove('valid');
+            elem.classList.add('invalid');
+            if (icon) {
+                icon.className = 'fas fa-circle-xmark';
+            }
+        }
+    }
+
+    function checkPasswordComplexity() {
+        if (!pwdInput) return;
+        const val = pwdInput.value;
+        const confVal = confirmInput ? confirmInput.value : '';
+
+        updatePwdRequirement('req-len', val.length >= 8);
+        updatePwdRequirement('req-upper', /[A-Z]/.test(val));
+        updatePwdRequirement('req-lower', /[a-z]/.test(val));
+        updatePwdRequirement('req-num', /[0-9]/.test(val));
+        updatePwdRequirement('req-match', val.length > 0 && val === confVal);
+    }
+
+    if (pwdInput) {
+        pwdInput.addEventListener('input', checkPasswordComplexity);
+    }
+    if (confirmInput) {
+        confirmInput.addEventListener('input', checkPasswordComplexity);
+    }
 </script>
+<?php include '../includes/legal_modals.php'; ?>
 </body>
 </html>

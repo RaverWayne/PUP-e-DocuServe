@@ -1,7 +1,7 @@
 # ── Local environment / secrets ──────────────────────────────
 # Each teammate's WAMP setup may have different DB credentials.
-# Never commit the real db.php — only the .example template.
-config/db.php
+.env
+.env.local
 
 # ── User-uploaded content ────────────────────────────────────
 # Bank slips, profile photos, PDF header/footer templates — this
@@ -10,14 +10,40 @@ config/db.php
 assets/uploads/*
 !assets/uploads/.gitkeep
 
-# ── OS / editor junk ──────────────────────────────────────────
-Thumbs.db
-desktop.ini
-.DS_Store
-*.swp
-.vscode/
-.idea/
+# ── Dependencies ─────────────────────────────────────────────
+vendor/
 
-# ── Logs (if any get generated) ──────────────────────────────
-*.log
-error_log
+# ── Composer binary (local install) ──────────────────────────
+composer.phar
+
+# ── Sensitive / secrets ──────────────────────────────────────
+note.txt
+
+# ── Generated / planning documents ──────────────────────────
+document_request_processing_guide.md
+CLOUDINARY_PLAN.md
+FEATURE_OVERHAUL_PLAN.md
+# ── Database backups ─────────────────────────────────────────
+database/edocuserve_backup.sql
+
+# ── Binary / media files (not part of system assets) ─────────
+*.pdf
+*.xlsx
+*.xls
+
+# ── IDE / tool directories ────────────────────────────────────
+.claude/
+.kiro/
+
+# ── Generated output directories ─────────────────────────────
+generated contents/
+Edocuserve files/
+
+# ── Research / thesis data ────────────────────────────────────
+survey_statistical_data/
+
+# ── Legacy deployment config (removed) ───────────────────────
+# Procfile and nixpacks.toml were used before the Dockerfile-based
+# Railway deploy. Removed so Railway only uses the Dockerfile.
+Procfile
+nixpacks.toml

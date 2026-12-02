@@ -1,7 +1,11 @@
 <?php
 session_start();
 require_once '../config/db.php';
+require_once "../includes/session_timeout.php";
+require_once '../includes/release_date.php';
 require_once '../includes/mailer.php';
+require_once '../includes/slip_url.php';
+require_once 'csrf.php';
 
 if (!isset($_SESSION['admin_id']) || $_SESSION['admin_role'] !== 'superadmin') {
     header("Location: ../auth/login.php");
@@ -12,7 +16,12 @@ $admin_name = $_SESSION['admin_name'];
 $success = '';
 $error   = '';
 
-// Handle request update
+// Consume flash error from redirect (Decision Matrix validation)
+if (!empty($_SESSION['flash_error'])) {
+    $error = $_SESSION['flash_error'];
+    unset($_SESSION['flash_error']);
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $request_id           = intval($_POST['request_id'] ?? 0);
     $request_status       = $_POST['request_status'] ?? '';
@@ -20,10 +29,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $tentative_release    = $_POST['tentative_release_date'] ?? '';
     $admin_notes          = trim($_POST['admin_notes'] ?? '');
     $custom_requirements  = trim($_POST['custom_requirements'] ?? '');
+    $admin_name           = $_SESSION['admin_name'] ?? 'Unknown Admin';
 
-    $date_verified = ($payment_status === 'Paid') ? date('Y-m-d') : null;
+    $date_verified = ($payment_status === 'Payment Verified') ? date('Y-m-d') : null;
 
-    // Fetch old status + student info before update
+    // Fetch current status for forward-only check
+    $cur = $pdo->prepare("SELECT request_status FROM requests WHERE id = ?");
+    $cur->execute([$request_id]);
+    $currentStatus = $cur->fetchColumn();
+
+    $pipeline = ['Submitted', 'Being Processed', 'Ready for Pickup', 'Claimed'];
+    $curIdx   = array_search($currentStatus, $pipeline);
+    $newIdx   = array_search($request_status, $pipeline);
+
+    if ($curIdx !== false && $newIdx !== false && $newIdx < $curIdx) {
+        $_SESSION['flash_error'] = "Cannot revert '$currentStatus' back to '$request_status'. Status transitions are forward-only.";
+        header("Location: manage_requests.php");
+        exit();
+    }
+
+    if ($payment_status !== 'Payment Verified' && in_array($request_status, ['Being Processed', 'Ready for Pickup', 'Claimed'])) {
+        $_SESSION['flash_error'] = "Cannot set request to '$request_status' — payment must be verified first.";
+        header("Location: manage_requests.php");
+        exit();
+    }
+
+    $reason = trim($_POST['change_reason'] ?? '');
+    if (empty($reason)) {
+        $_SESSION['flash_error'] = "A reason is required for every status change.";
+        header("Location: manage_requests.php");
+        exit();
+    }
+
+    if ($request_status === 'Cancelled' && empty($admin_notes)) {
+        $_SESSION['flash_error'] = "A cancellation reason is required. Please state the reason in Admin Notes.";
+        header("Location: manage_requests.php");
+        exit();
+    }
+
     $old = $pdo->prepare("SELECT r.request_status, u.first_name, u.email,
                                   r.control_number, r.tentative_release_date,
                                   GROUP_CONCAT(d.document_name SEPARATOR ', ') AS documents
@@ -39,19 +82,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         UPDATE requests
         SET request_status = ?, payment_status = ?,
             tentative_release_date = ?,
-            admin_notes = ?, date_verified = ?,
+            admin_notes = ?, admin_name = ?, date_verified = ?,
             custom_requirements = ?
         WHERE id = ?
     ");
     $stmt->execute([
         $request_status, $payment_status,
         $tentative_release ?: null,
-        $admin_notes, $date_verified,
+        $admin_notes, $admin_name, $date_verified,
         $custom_requirements ?: null,
         $request_id
     ]);
 
-    // Notify student on status change
+    // Log to request_history with required reason
+    $pdo->prepare("INSERT INTO request_history (request_id, old_status, new_status, changed_by, notes) VALUES (?, ?, ?, ?, ?)")
+        ->execute([$request_id, $currentStatus, $request_status, $admin_name, $reason]);
+
     if ($oldReq && $oldReq['request_status'] !== $request_status && !empty($oldReq['email'])) {
         $html = emailRequestStatusUpdate(
             $oldReq['first_name'],
@@ -70,16 +116,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $success = "Request updated successfully.";
 }
 
-// Filter
 $filter = $_GET['filter'] ?? 'All';
 $search = trim($_GET['search'] ?? '');
+$sort      = trim($_GET['sort'] ?? 'newest');
+$date_from = trim($_GET['date_from'] ?? '');
+$date_to   = trim($_GET['date_to'] ?? '');
 
 $where  = [];
 $params = [];
 
 if ($filter !== 'All') {
-    $where[]  = "r.request_status = ?";
-    $params[] = $filter;
+    if ($filter === 'Awaiting Verification') {
+        $where[]  = "r.payment_status = ?";
+        $params[] = 'Payment Submitted';
+    } else {
+        $where[]  = "r.request_status = ?";
+        $params[] = $filter;
+    }
 }
 
 if (!empty($search)) {
@@ -88,10 +141,21 @@ if (!empty($search)) {
     $params   = array_merge($params, [$s, $s, $s]);
 }
 
+if (!empty($date_from)) {
+    $where[]  = "DATE(r.date_filed) >= ?";
+    $params[] = $date_from;
+}
+if (!empty($date_to)) {
+    $where[]  = "DATE(r.date_filed) <= ?";
+    $params[] = $date_to;
+}
+
 $whereSQL = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+$orderBy  = ($sort === 'oldest') ? 'r.date_filed ASC' : 'r.date_filed DESC';
 
 $requests = $pdo->prepare("
     SELECT r.*, u.first_name, u.last_name, u.course, u.student_number,
+           u.email, u.mobile_number,
            GROUP_CONCAT(d.document_name SEPARATOR ', ') as documents
     FROM requests r
     LEFT JOIN users u ON r.user_id = u.id
@@ -99,12 +163,11 @@ $requests = $pdo->prepare("
     LEFT JOIN documents d ON ri.document_id = d.id
     $whereSQL
     GROUP BY r.id
-    ORDER BY r.date_filed DESC
+    ORDER BY $orderBy
 ");
 $requests->execute($params);
 $requests = $requests->fetchAll();
 
-// Fetch single request for manage modal
 $manage_req   = null;
 $manage_items = [];
 if (isset($_GET['id'])) {
@@ -117,7 +180,7 @@ if (isset($_GET['id'])) {
     $manage_items = $stmt->fetchAll();
 }
 
-$filters = ['All', 'Pending', 'Processing', 'Ready for Pickup', 'Claimed', 'Cancelled'];
+$filters = ['All', 'Submitted', 'Being Processed', 'Ready for Pickup', 'Claimed', 'Cancelled', 'Awaiting Verification'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -129,40 +192,38 @@ $filters = ['All', 'Pending', 'Processing', 'Ready for Pickup', 'Claimed', 'Canc
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        :root { --pup-red: #8B0000; }
+        :root { --pup-red: #6D1A1A; --sa-color: #1a237e; }
         body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
 
-        .sidebar { position: fixed; top: 0; left: 0; width: 220px; height: 100vh; background: #1a1a1a; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
-        .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #333; display: flex; align-items: center; gap: 10px; }
+        .sidebar { position: fixed; top: 0; left: 0; width: 230px; height: 100vh; background: #0d0d0d; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
+        .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 10px; }
         .sidebar-brand img { height: 36px; }
         .sidebar-brand-text { font-size: 12px; font-weight: 700; line-height: 1.3; color: white; }
         .sidebar-brand-text span { display: block; font-size: 10px; font-weight: 400; opacity: 0.7; }
-        .sidebar-role { padding: 10px 16px; background: var(--pup-red); font-size: 11px; font-weight: 600; text-transform: uppercase; }
+        .sidebar-role { padding: 10px 16px; background: var(--sa-color); font-size: 11px; font-weight: 600; text-transform: uppercase; }
         .sidebar-nav { flex: 1; padding: 10px 0; }
-        .sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 10px 16px; color: #ccc; text-decoration: none; font-size: 13px; transition: all 0.2s; }
-        .sidebar-nav a:hover { background: #2a2a2a; color: white; }
-        .sidebar-nav a.active { background: var(--pup-red); color: white; }
-        .sidebar-nav a i { width: 16px; text-align: center; }
-        .sidebar-nav .nav-section { padding: 8px 16px 4px; font-size: 10px; color: #666; text-transform: uppercase; letter-spacing: 1px; }
-        .sidebar-footer { padding: 12px 16px; border-top: 1px solid #333; font-size: 12px; color: #888; }
+        .sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 9px 16px; color: #bbb; text-decoration: none; font-size: 12px; transition: all 0.2s; }
+        .sidebar-nav a:hover { background: #1a1a1a; color: white; }
+        .sidebar-nav a.active { background: var(--sa-color); color: white; }
+        .sidebar-nav a i { width: 16px; text-align: center; font-size: 12px; }
+        .sidebar-nav .nav-section { padding: 10px 16px 4px; font-size: 10px; color: #555; text-transform: uppercase; letter-spacing: 1px; }
+        .sidebar-footer { padding: 12px 16px; border-top: 1px solid #222; font-size: 12px; color: #777; }
         .sidebar-footer a { color: #f66; text-decoration: none; font-size: 12px; }
         .walkin-badge { background: #f39c12; color: white; padding: 2px 7px; border-radius: 10px; font-size: 10px; font-weight: 600; }
 
-        .main-content { margin-left: 220px; min-height: 100vh; display: flex; flex-direction: column; }
+        .main-content { margin-left: 230px; min-height: 100vh; display: flex; flex-direction: column; }
         .topbar { background: white; border-bottom: 1px solid #ddd; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 99; }
         .topbar-title { font-size: 15px; font-weight: 700; color: #333; }
-        .topbar-user { font-size: 12px; color: #666; }
-        .topbar-user strong { color: var(--pup-red); }
         .page-content { padding: 24px; flex: 1; }
 
         .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
         .filter-btn { background: #f0f0f0; border: 1px solid #ccc; color: #555; padding: 6px 14px; border-radius: 4px; font-size: 12px; cursor: pointer; text-decoration: none; transition: all 0.2s; }
-        .filter-btn:hover, .filter-btn.active { background: var(--pup-red); color: white; border-color: var(--pup-red); }
+        .filter-btn:hover, .filter-btn.active { background: var(--sa-color); color: white; border-color: var(--sa-color); }
 
         .search-box { margin-left: auto; display: flex; gap: 6px; }
         .search-box input { font-size: 13px; padding: 5px 10px; border: 1px solid #ccc; border-radius: 4px; width: 220px; }
-        .search-box input:focus { outline: none; border-color: var(--pup-red); }
-        .search-box button { background: var(--pup-red); color: white; border: none; padding: 5px 12px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+        .search-box input:focus { outline: none; border-color: var(--sa-color); }
+        .search-box button { background: var(--sa-color); color: white; border: none; padding: 5px 12px; border-radius: 4px; cursor: pointer; font-size: 13px; }
 
         .section-card { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px; }
         .section-header { background: #f5f5f5; padding: 12px 18px; font-weight: 700; font-size: 13px; color: #333; border-bottom: 1px solid #eee; }
@@ -175,15 +236,15 @@ $filters = ['All', 'Pending', 'Processing', 'Ready for Pickup', 'Claimed', 'Canc
         .data-table tbody tr:last-child td { border-bottom: none; }
 
         .btn-sm-action { padding: 4px 10px; border-radius: 4px; font-size: 11px; border: none; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; transition: all 0.2s; }
-        .btn-manage { background: var(--pup-red); color: white; }
-        .btn-manage:hover { background: #a80000; color: white; }
+        .btn-manage { background: var(--sa-color); color: white; }
+        .btn-manage:hover { background: #283593; color: white; }
 
-        .modal-header { background: var(--pup-red); color: white; }
+        .modal-header { background: var(--sa-color); color: white; }
         .modal-header .btn-close { filter: invert(1); }
 
         .form-label { font-size: 12px; font-weight: 600; color: #555; margin-bottom: 3px; }
         .form-control, .form-select { font-size: 13px; border: 1px solid #ccc; border-radius: 4px; padding: 6px 10px; }
-        .form-control:focus, .form-select:focus { border-color: var(--pup-red); box-shadow: 0 0 0 2px rgba(139,0,0,0.1); }
+        .form-control:focus, .form-select:focus { border-color: var(--sa-color); box-shadow: 0 0 0 2px rgba(26,35,126,0.1); }
 
         .detail-row { display: flex; padding: 7px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
         .detail-row:last-child { border-bottom: none; }
@@ -199,13 +260,11 @@ $filters = ['All', 'Pending', 'Processing', 'Ready for Pickup', 'Claimed', 'Canc
 </head>
 <body>
 
-<!-- SIDEBAR -->
 <?php $current_page = 'requests'; include 'sidebar.php'; ?>
-<!-- MAIN -->
 <div class="main-content">
     <div class="topbar">
-        <div class="topbar-title"><i class="fas fa-file-alt me-2" style="color:var(--pup-red);"></i>Manage Requests</div>
-        <div class="topbar-user">Welcome, <strong><?= htmlspecialchars($admin_name) ?></strong> &nbsp;|&nbsp; <?= date('F d, Y') ?></div>
+        <div class="topbar-title"><i class="fas fa-file-alt me-2" style="color:var(--sa-color);"></i>Manage Requests</div>
+        <?php $account_href = 'account_settings.php'; include __DIR__ . '/../includes/admin_topbar.php'; ?>
     </div>
 
     <div class="page-content">
@@ -215,26 +274,44 @@ $filters = ['All', 'Pending', 'Processing', 'Ready for Pickup', 'Claimed', 'Canc
                 <i class="fas fa-check-circle me-1"></i> <?= htmlspecialchars($success) ?>
             </div>
         <?php endif; ?>
+        <?php if ($error): ?>
+            <div class="alert alert-danger py-2 mb-3" style="font-size:13px;">
+                <i class="fas fa-exclamation-circle me-1"></i> <?= htmlspecialchars($error) ?>
+            </div>
+        <?php endif; ?>
 
-        <!-- FILTERS -->
         <form method="GET" action="">
             <div class="filter-bar">
+                <?php
+                $extraParams = http_build_query(array_filter([
+                    'search'    => $search,
+                    'sort'      => $sort !== 'newest' ? $sort : '',
+                    'date_from' => $date_from,
+                    'date_to'   => $date_to,
+                ], fn($v) => $v !== ''));
+                ?>
                 <?php foreach ($filters as $f): ?>
-                    <a href="?filter=<?= urlencode($f) ?>&search=<?= urlencode($search) ?>"
+                    <a href="?filter=<?= urlencode($f) ?><?= $extraParams ? '&' . $extraParams : '' ?>"
                        class="filter-btn <?= $filter === $f ? 'active' : '' ?>"><?= $f ?></a>
                 <?php endforeach; ?>
                 <div class="search-box">
+                    <select name="sort" style="font-size:12px; padding:5px 8px; border:1px solid #ccc; border-radius:4px; height:31px;">
+                        <option value="newest" <?= $sort === 'newest' ? 'selected' : '' ?>>Newest First</option>
+                        <option value="oldest" <?= $sort === 'oldest' ? 'selected' : '' ?>>Oldest First</option>
+                    </select>
+                    <input type="date" name="date_from" value="<?= htmlspecialchars($date_from) ?>" title="From date" style="font-size:12px; padding:5px 8px; border:1px solid #ccc; border-radius:4px;">
+                    <input type="date" name="date_to"   value="<?= htmlspecialchars($date_to) ?>"   title="To date"   style="font-size:12px; padding:5px 8px; border:1px solid #ccc; border-radius:4px;">
                     <input type="text" name="search" placeholder="Search name or control no." value="<?= htmlspecialchars($search) ?>">
                     <input type="hidden" name="filter" value="<?= htmlspecialchars($filter) ?>">
                     <button type="submit"><i class="fas fa-search"></i></button>
+                    <a href="manage_requests.php" style="font-size:12px; color:#888; text-decoration:none; padding:5px 8px; white-space:nowrap;"><i class="fas fa-times me-1"></i>Clear</a>
                 </div>
             </div>
         </form>
 
-        <!-- TABLE -->
         <div class="section-card">
             <div class="section-header">
-                <i class="fas fa-list me-2" style="color:var(--pup-red);"></i>
+                <i class="fas fa-list me-2" style="color:var(--sa-color);"></i>
                 Requests
                 <span style="font-weight:400; font-size:12px; color:#888; margin-left:8px;">(<?= count($requests) ?> records)</span>
             </div>
@@ -249,12 +326,13 @@ $filters = ['All', 'Pending', 'Processing', 'Ready for Pickup', 'Claimed', 'Canc
                             <th>Payment</th>
                             <th>Status</th>
                             <th>Date Filed</th>
+                            <th style="text-align:center;">SLA</th>
                             <th style="text-align:center;">Action</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if (empty($requests)): ?>
-                            <tr><td colspan="8" style="text-align:center; color:#aaa; padding:30px;">No requests found.</td></tr>
+                            <tr><td colspan="9" style="text-align:center; color:#aaa; padding:30px;">No requests found.</td></tr>
                         <?php else: ?>
                         <?php foreach ($requests as $r): ?>
                         <tr>
@@ -271,22 +349,54 @@ $filters = ['All', 'Pending', 'Processing', 'Ready for Pickup', 'Claimed', 'Canc
                             <td><?= htmlspecialchars($r['purpose']) ?></td>
                             <td>
                                 <?php
-                                $pmap = ['Unpaid' => ['danger','✗ Unpaid'], 'Pending Verification' => ['warning text-dark','⏳ Pending'], 'Paid' => ['success','✔ Paid']];
+                                $pmap = ['Awaiting Payment' => ['danger','✗ Unpaid'], 'Payment Submitted' => ['warning text-dark','⏳ Submitted'], 'Payment Verified' => ['success','✔ Verified']];
                                 $pb = $pmap[$r['payment_status']] ?? ['secondary', $r['payment_status']];
                                 ?>
                                 <span class="badge bg-<?= $pb[0] ?>"><?= $pb[1] ?></span>
-                                <?php if ($r['bank_slip_path'] === 'walkin'): ?>
-                                    <span class="walkin-badge">Walk-in</span>
-                                <?php endif; ?>
                             </td>
                             <td>
                                 <?php
-                                $smap = ['Pending'=>'secondary','Processing'=>'primary','Ready for Pickup'=>'success','Claimed'=>'dark','Cancelled'=>'danger'];
+                                $smap = ['Submitted'=>'secondary','Being Processed'=>'primary','Ready for Pickup'=>'success','Claimed'=>'dark','Cancelled'=>'danger'];
                                 $sc = $smap[$r['request_status']] ?? 'secondary';
                                 ?>
                                 <span class="badge bg-<?= $sc ?>"><?= $r['request_status'] ?></span>
                             </td>
                             <td><?= date('m/d/Y', strtotime($r['date_filed'])) ?></td>
+                            <td style="text-align:center; min-width:115px;">
+                                <?php
+                                $trd = $r['tentative_release_date'] ?? null;
+                                $status = $r['request_status'];
+                                if ($status === 'Cancelled') {
+                                    echo '<span class="badge bg-secondary">N/A</span>';
+                                } elseif (in_array($status, ['Claimed', 'Ready for Pickup'])) {
+                                    $completed = $r['date_released'] ?? $r['updated_at'] ?? null;
+                                    if ($trd && $completed) {
+                                        $on_time = date('Y-m-d', strtotime($completed)) <= $trd;
+                                        echo $on_time
+                                            ? '<span class="badge bg-success"><i class="fas fa-check me-1"></i>On Time</span>'
+                                            : '<span class="badge bg-warning text-dark"><i class="fas fa-clock me-1"></i>Late</span>';
+                                    } else {
+                                        echo '<span class="badge bg-dark">Completed</span>';
+                                    }
+                                } elseif ($trd) {
+                                    $today = date('Y-m-d');
+                                    if ($trd < $today) {
+                                        $days_late = date_diff(date_create($trd), date_create($today))->days;
+                                        echo '<span class="badge bg-danger"><i class="fas fa-exclamation-triangle me-1"></i>Overdue (' . $days_late . 'd)</span>';
+                                    } elseif ($trd === $today) {
+                                        echo '<span class="badge bg-warning text-dark"><i class="fas fa-clock me-1"></i>Due Today</span>';
+                                    } else {
+                                        $days_left = date_diff(date_create($today), date_create($trd))->days;
+                                        echo '<span class="badge bg-info"><i class="fas fa-check me-1"></i>On Track (' . $days_left . 'd)</span>';
+                                    }
+                                } else {
+                                    echo '<span style="color:#aaa;">—</span>';
+                                }
+                                if ($trd) {
+                                    echo '<div style="font-size:10px; color:#888; margin-top:2px;">Target: ' . date('m/d/Y', strtotime($trd)) . '</div>';
+                                }
+                                ?>
+                            </td>
                             <td style="text-align:center;">
                                 <button class="btn-sm-action btn-manage"
                                     onclick="openManage(<?= htmlspecialchars(json_encode($r)) ?>, <?= htmlspecialchars(json_encode([])) ?>)">
@@ -307,7 +417,6 @@ $filters = ['All', 'Pending', 'Processing', 'Ready for Pickup', 'Claimed', 'Canc
     </div>
 </div>
 
-<!-- MANAGE MODAL -->
 <div class="modal fade" id="manageModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
@@ -319,7 +428,6 @@ $filters = ['All', 'Pending', 'Processing', 'Ready for Pickup', 'Claimed', 'Canc
                 <div class="modal-body" style="font-size:13px;">
                     <input type="hidden" name="request_id" id="mgmt_id">
 
-                    <!-- Student Info -->
                     <div class="mb-3 p-3" style="background:#fafafa; border-radius:6px; border:1px solid #eee;">
                         <div style="font-weight:700; margin-bottom:8px; color:var(--pup-red);">Student Information</div>
                         <div class="row g-2">
@@ -336,33 +444,34 @@ $filters = ['All', 'Pending', 'Processing', 'Ready for Pickup', 'Claimed', 'Canc
                         </div>
                     </div>
 
-                    <!-- Documents -->
                     <div class="mb-3">
                         <div style="font-weight:700; margin-bottom:6px;">Requested Documents</div>
                         <div id="mgmt_docs" style="font-size:13px; color:#555;"></div>
                     </div>
 
-                    <!-- Bank Slip -->
-                    <div class="mb-3" id="slipRow">
-                        <div style="font-weight:700; margin-bottom:6px;">Bank Slip</div>
-                        <div id="mgmt_slip"></div>
+                    <div class="mb-3">
+                        <div style="font-weight:700; margin-bottom:6px;">Payment</div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                            <span id="mgmt_pm_badge" class="badge bg-secondary" style="font-size:12px;"></span>
+                            <span id="mgmt_slip_proof"></span>
+                            <span id="mgmt_slip_receipt"></span>
+                        </div>
                     </div>
 
-                    <!-- Admin Controls -->
                     <div class="row g-3 mt-1">
                         <div class="col-md-6">
                             <label class="form-label">Payment Status</label>
                             <select name="payment_status" id="mgmt_payment" class="form-select">
-                                <option value="Unpaid">Unpaid</option>
-                                <option value="Pending Verification">Pending Verification</option>
-                                <option value="Paid">Paid</option>
+                                <option value="Awaiting Payment">Awaiting Payment</option>
+                                <option value="Payment Submitted">Payment Submitted</option>
+                                <option value="Payment Verified">Payment Verified</option>
                             </select>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Request Status</label>
                             <select name="request_status" id="mgmt_status" class="form-select">
-                                <option value="Pending">Pending</option>
-                                <option value="Processing">Processing</option>
+                                <option value="Submitted">Submitted</option>
+                                <option value="Being Processed">Being Processed</option>
                                 <option value="Ready for Pickup">Ready for Pickup</option>
                                 <option value="Claimed">Claimed</option>
                                 <option value="Cancelled">Cancelled</option>
@@ -382,6 +491,10 @@ $filters = ['All', 'Pending', 'Processing', 'Ready for Pickup', 'Claimed', 'Canc
                         <div class="col-md-6">
                             <label class="form-label">Total Amount</label>
                             <input type="text" id="mgmt_total" class="form-control" readonly style="background:#f5f5f5;">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Reason for Status Change <span style="color:var(--sa-color);">*</span></label>
+                            <input type="text" name="change_reason" id="mgmt_reason" class="form-control" required placeholder="State the reason for this update...">
                         </div>
                         <div class="col-12">
                             <label class="form-label">Admin Notes <span style="font-weight:400; color:#888;">(visible to student)</span></label>
@@ -427,7 +540,6 @@ function openManage(req) {
     document.getElementById('mgmt_requirements').value = req.custom_requirements || '';
     document.getElementById('mgmt_release').value = req.tentative_release_date || '';
 
-    // Show the stored auto-calculated date as a hint
     const hint = req.tentative_release_date
         ? new Date(req.tentative_release_date).toLocaleDateString('en-PH', {year:'numeric',month:'long',day:'numeric'})
         : '—';
@@ -436,19 +548,130 @@ function openManage(req) {
     document.getElementById('mgmt_payment').value = req.payment_status;
     document.getElementById('mgmt_status').value  = req.request_status;
 
-    // Bank slip
-    let slipHTML = '';
-    if (req.bank_slip_path === 'walkin') {
-        slipHTML = '<span style="color:#e67e22;"><i class="fas fa-walking me-1"></i>Student chose to walk in with physical slip</span>';
-    } else if (req.bank_slip_path) {
-        slipHTML = `<a href="../assets/uploads/${req.bank_slip_path}" target="_blank" class="btn btn-sm btn-outline-secondary" style="font-size:12px;"><i class="fas fa-eye me-1"></i>View Uploaded Slip</a>`;
-    } else {
-        slipHTML = '<span style="color:#aaa;">No slip uploaded yet.</span>';
-    }
-    document.getElementById('mgmt_slip').innerHTML = slipHTML;
+    syncStatusConstraints();
+
+    // Payment method badge
+    const pmBadge = document.getElementById('mgmt_pm_badge');
+    pmBadge.textContent = req.payment_method || 'Unknown';
+
+    // File links — start loading state
+    const proofEl   = document.getElementById('mgmt_slip_proof');
+    const receiptEl = document.getElementById('mgmt_slip_receipt');
+    proofEl.innerHTML   = req.bank_slip_path ? '<i class="fas fa-spinner fa-spin me-1"></i>Proof…' : '<span style="color:#aaa;font-size:11px;">No proof uploaded</span>';
+    receiptEl.innerHTML = req.receipt_path   ? '<i class="fas fa-spinner fa-spin me-1"></i>Receipt…' : '<span style="color:#aaa;font-size:11px;">No receipt uploaded</span>';
 
     new bootstrap.Modal(document.getElementById('manageModal')).show();
+
+    if (req.bank_slip_path) {
+        fetch('../includes/get_slip_url.php?request_id=' + req.id)
+            .then(r => r.json())
+            .then(data => {
+                proofEl.innerHTML = data.url
+                    ? `<a href="${data.url}" target="_blank" class="btn btn-sm btn-outline-secondary" style="font-size:12px;"><i class="fas fa-eye me-1"></i>View Proof</a>`
+                    : '<span style="color:#aaa;font-size:11px;">Proof unavailable</span>';
+            })
+            .catch(() => { proofEl.innerHTML = '<span style="color:#aaa;font-size:11px;">Could not load proof</span>'; });
+    }
+    if (req.receipt_path) {
+        fetch('../includes/get_slip_url.php?request_id=' + req.id + '&type=receipt')
+            .then(r => r.json())
+            .then(data => {
+                receiptEl.innerHTML = data.url
+                    ? `<a href="${data.url}" target="_blank" class="btn btn-sm btn-outline-success" style="font-size:12px;"><i class="fas fa-receipt me-1"></i>View Receipt</a>`
+                    : '<span style="color:#aaa;font-size:11px;">Receipt unavailable</span>';
+            })
+            .catch(() => { receiptEl.innerHTML = '<span style="color:#aaa;font-size:11px;">Could not load receipt</span>'; });
+    }
 }
+
+// Decision Matrix frontend constraints
+function syncStatusConstraints() {
+    const payment = document.getElementById('mgmt_payment');
+    const status  = document.getElementById('mgmt_status');
+    const verified = payment.value === 'Payment Verified';
+
+    const blockedByUnverified = ['Being Processed', 'Ready for Pickup', 'Claimed'];
+    Array.from(status.options).forEach(opt => {
+        opt.disabled = !verified && blockedByUnverified.includes(opt.value);
+    });
+
+    if (status.options[status.selectedIndex]?.disabled) {
+        status.value = 'Submitted';
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    const payment = document.getElementById('mgmt_payment');
+    const status  = document.getElementById('mgmt_status');
+
+    payment.addEventListener('change', syncStatusConstraints);
+
+    status.addEventListener('change', function () {
+        if (this.value === 'Claimed') {
+            payment.value = 'Payment Verified';
+            syncStatusConstraints();
+        }
+    });
+});
+</script>
+
+<div class="modal fade" id="saveConfirmModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header" style="background:var(--sa-color); color:white;">
+                <h6 class="modal-title"><i class="fas fa-save me-2"></i>Confirm Update</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" style="filter:invert(1);"></button>
+            </div>
+            <div class="modal-body" style="font-size:13px;">
+                <p class="mb-2">Save changes to request <strong id="scControlNum"></strong>?</p>
+                <table style="width:100%; font-size:12px; border-collapse:collapse;">
+                    <tr style="border-bottom:1px solid #f0f0f0;">
+                        <td style="padding:6px 0; font-weight:600; color:#555; width:150px;">Request Status</td>
+                        <td id="scReqStatus"></td>
+                    </tr>
+                    <tr>
+                        <td style="padding:6px 0; font-weight:600; color:#555;">Payment Status</td>
+                        <td id="scPayStatus"></td>
+                    </tr>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-1"></i> Cancel
+                </button>
+                <button type="button" id="scProceedBtn" class="btn btn-sm" style="background:var(--sa-color); color:white; border:none;">
+                    <i class="fas fa-save me-1"></i> Save Changes
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+(function() {
+    document.addEventListener('DOMContentLoaded', function() {
+        const manageModal = document.getElementById('manageModal');
+        if (!manageModal) return;
+        const form    = manageModal.querySelector('form');
+        const saveBtn = manageModal.querySelector('button[type="submit"]');
+        if (!saveBtn || !form) return;
+
+        saveBtn.type = 'button';
+        saveBtn.addEventListener('click', function() {
+            const reqSel = document.getElementById('mgmt_status');
+            const paySel = document.getElementById('mgmt_payment');
+            const ctrlEl = document.getElementById('mgmt_id');
+            document.getElementById('scControlNum').textContent = ctrlEl ? ctrlEl.value : '—';
+            document.getElementById('scReqStatus').textContent  = reqSel ? (reqSel.options[reqSel.selectedIndex]?.text || '—') : '—';
+            document.getElementById('scPayStatus').textContent  = paySel ? (paySel.options[paySel.selectedIndex]?.text || '—') : '—';
+            new bootstrap.Modal(document.getElementById('saveConfirmModal')).show();
+        });
+
+        document.getElementById('scProceedBtn')?.addEventListener('click', function() {
+            bootstrap.Modal.getInstance(document.getElementById('saveConfirmModal'))?.hide();
+            setTimeout(function() { form.submit(); }, 200);
+        });
+    });
+})();
 </script>
 </body>
 </html>

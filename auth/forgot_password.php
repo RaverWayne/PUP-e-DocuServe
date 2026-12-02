@@ -2,8 +2,8 @@
 session_start();
 require_once '../config/db.php';
 require_once '../includes/mailer.php';
+require_once __DIR__ . '/csrf.php';
 
-// Already logged in? redirect away
 if (isset($_SESSION['user_id']))  { header("Location: ../student/index.php"); exit(); }
 if (isset($_SESSION['admin_id'])) { header("Location: ../admin/index.php");   exit(); }
 
@@ -11,6 +11,7 @@ $success = '';
 $error   = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify();
     $email = trim($_POST['email'] ?? '');
 
     if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -25,17 +26,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $success = "If that email is registered, a password reset link has been sent. Check your inbox (and spam folder).";
 
         if ($user) {
-            // Generate a secure random token
             $token   = bin2hex(random_bytes(32));           // 64-char hex
-            $expires = date('Y-m-d H:i:s', time() + 3600); // 1 hour
+            $expires = gmdate('Y-m-d H:i:s', time() + 3600); // 1 hour (UTC)
 
             $pdo->prepare("UPDATE users SET reset_token = ?, reset_token_expires = ? WHERE id = ?")
                 ->execute([$token, $expires, $user['id']]);
 
-            // Build reset URL
-            $scheme   = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-            $host     = $_SERVER['HTTP_HOST'] ?? 'localhost';
-            $resetUrl = $scheme . '://' . $host . '/edocuserve/auth/reset_password.php?token=' . $token;
+            $appUrl = getenv('APP_URL') ?: ($_ENV['APP_URL'] ?? '');
+            if (!empty($appUrl)) {
+                $resetUrl = rtrim($appUrl, '/') . '/auth/reset_password.php?token=' . $token;
+            } else {
+                $scheme   = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+                $host     = $_SERVER['HTTP_HOST'] ?? 'localhost';
+                $basePath = rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
+                $resetUrl = $scheme . '://' . $host . $basePath . '/auth/reset_password.php?token=' . $token;
+            }
 
             $html = emailPasswordReset($user['first_name'], $resetUrl, 60);
             sendMail($pdo, $user['email'], $user['first_name'], 'Reset Your PUP e-DocuServe Password', $html);
@@ -105,25 +110,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
 
             <?php if ($success): ?>
-                <div class="alert alert-success py-2 mb-3" style="font-size:13px;">
+                <div class="alert alert-success py-2 mb-3" role="alert" style="font-size:13px;">
                     <i class="fas fa-check-circle me-1"></i> <?= htmlspecialchars($success) ?>
                 </div>
             <?php endif; ?>
 
             <?php if ($error): ?>
-                <div class="alert alert-danger py-2 mb-3" style="font-size:13px;">
+                <div class="alert alert-danger py-2 mb-3" role="alert" style="font-size:13px;">
                     <i class="fas fa-exclamation-circle me-1"></i> <?= htmlspecialchars($error) ?>
                 </div>
             <?php endif; ?>
 
             <?php if (!$success): ?>
             <form method="POST" action="">
+                <?= csrf_field() ?>
                 <div class="mb-3">
-                    <label class="form-label">Email Address</label>
-                    <input type="email" name="email" class="form-control"
+                    <label for="emailInput" class="form-label">Email Address</label>
+                    <input type="email" name="email" id="emailInput" class="form-control"
                         placeholder="your.email@example.com"
                         value="<?= htmlspecialchars($_POST['email'] ?? '') ?>"
-                        autofocus required>
+                        autofocus required aria-required="true">
                 </div>
                 <button type="submit" class="btn-submit">
                     <i class="fas fa-paper-plane me-2"></i>Send Reset Link

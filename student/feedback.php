@@ -1,13 +1,13 @@
 <?php
 session_start();
 require_once '../config/db.php';
+require_once 'csrf.php';
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: ../auth/login.php");
     exit();
 }
 
-// Session timeout
 if (isset($_SESSION['user_id']) && isset($_SESSION['last_activity'])) {
     if (time() - $_SESSION['last_activity'] > 600) {
         session_unset();
@@ -24,7 +24,6 @@ $stmt = $pdo->prepare("SELECT * FROM users WHERE id = ?");
 $stmt->execute([$user_id]);
 $user = $stmt->fetch();
 
-// Check if already submitted
 $check = $pdo->prepare("SELECT id FROM feedback WHERE user_id = ?");
 $check->execute([$user_id]);
 $already_submitted = $check->fetch();
@@ -33,6 +32,7 @@ $success = false;
 $error   = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$already_submitted) {
+    csrf_verify();
     $q1  = intval($_POST['q1']  ?? 0);
     $q2  = intval($_POST['q2']  ?? 0);
     $q3  = intval($_POST['q3']  ?? 0);
@@ -195,6 +195,7 @@ $questions = [
     <?php endif; ?>
 
     <form method="POST" id="feedbackForm">
+        <?= csrf_field() ?>
         <div class="section-card">
             <div class="section-header"><i class="fas fa-clipboard-list me-2"></i>Rate Your Experience</div>
             <div class="section-body">
@@ -232,7 +233,6 @@ $questions = [
         </div>
 
         <button type="submit" class="btn-submit"><i class="fas fa-paper-plane me-2"></i>Submit Feedback</button>
-        <!-- <a href="requests.php" class="btn-skip">Skip for now</a> -->
     </form>
 <?php endif; ?>
 

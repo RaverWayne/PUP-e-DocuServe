@@ -1,9 +1,10 @@
 <?php
 session_start();
 require_once '../config/db.php';
+require_once '../includes/mailer.php';
 require_once '../includes/release_date.php';
+require_once 'csrf.php';
 
-// Session timeout — 10 minutes
 if (isset($_SESSION['user_id']) && isset($_SESSION['last_activity'])) {
     if (time() - $_SESSION['last_activity'] > 600) {
         session_unset();
@@ -21,11 +22,16 @@ if (!isset($_SESSION['user_id'])) {
 
 $user_id = $_SESSION['user_id'];
 
+// Block new requests if account pending verification
+$verification_check = $pdo->prepare("SELECT verification_status FROM users WHERE id = ?");
+$verification_check->execute([$user_id]);
+$user_check = $verification_check->fetch();
+$blocked_for_verification = ($user_check && $user_check['verification_status'] === 'Pending Verification');
+
 $stmt = $pdo->prepare("SELECT * FROM users WHERE id = ?");
 $stmt->execute([$user_id]);
 $user = $stmt->fetch();
 
-// Fetch active documents grouped by category
 $stmt     = $pdo->query("SELECT * FROM documents WHERE is_active = 1 ORDER BY category, document_name");
 $all_docs = $stmt->fetchAll();
 
@@ -37,23 +43,30 @@ foreach ($all_docs as $doc) {
 $success        = false;
 $error          = '';
 $control_number = '';
+$submitted_payment_method = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $purpose        = trim($_POST['purpose'] ?? '');
-    // Append Others free-text to purpose
-    if ($purpose === 'Others' && !empty(trim($_POST['purpose_other'] ?? ''))) {
-        $purpose = 'Others: ' . trim($_POST['purpose_other']);
+    csrf_verify();
+    $raw_purpose    = trim($_POST['purpose'] ?? '');
+    $purpose_other  = trim($_POST['purpose_other'] ?? '');
+    $purpose        = $raw_purpose;
+    if ($raw_purpose === 'Others') {
+        $purpose = !empty($purpose_other) ? 'Others: ' . $purpose_other : '';
     }
     $payment_method = trim($_POST['payment_method'] ?? '');
     $doc_ids        = $_POST['doc_ids'] ?? [];
     $quantities     = $_POST['quantities'] ?? [];
+    $allowed_methods = ['Direct Payment (Cashier)', 'GCash', 'Bank Deposit (LandBank)'];
 
-    // Validate
-    if (empty($purpose)) {
+    if ($blocked_for_verification) {
+        $error = "Your account is pending approval. You cannot submit new requests yet.";
+    } elseif (empty($raw_purpose)) {
         $error = "Please select a purpose for your request.";
-    } elseif (empty($payment_method)) {
-        $error = "Please select a payment method.";
-    } elseif (empty($doc_ids)) {
+    } elseif ($raw_purpose === 'Others' && empty($purpose_other)) {
+        $error = "Please specify your purpose for requesting documents.";
+    } elseif (empty($payment_method) || !in_array($payment_method, $allowed_methods)) {
+        $error = "Please select a valid payment method.";
+    } elseif (empty($doc_ids) || !is_array($doc_ids)) {
         $error = "Please select at least one document.";
     } else {
         // Generate control number: YYYYMMDD-XXXX
@@ -69,15 +82,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $max_days = 0; // track slowest document for release date
 
         foreach ($doc_ids as $doc_id) {
-            $qty  = max(1, intval($quantities[$doc_id] ?? 1));
-            $stmt = $pdo->prepare("SELECT * FROM documents WHERE id = ? AND is_active = 1");
+            $doc_id = intval($doc_id);
+            $qty    = min(20, max(1, intval($quantities[$doc_id] ?? 1)));
+            $stmt   = $pdo->prepare("SELECT * FROM documents WHERE id = ? AND is_active = 1");
             $stmt->execute([$doc_id]);
             $doc = $stmt->fetch();
             if ($doc) {
                 $subtotal  = $doc['price'] * $qty;
                 $total    += $subtotal;
                 $items[]   = ['doc' => $doc, 'qty' => $qty, 'subtotal' => $subtotal];
-                // Use processing_max_days, fallback processing_days
                 $doc_max = intval($doc['processing_max_days'] ?? $doc['processing_days'] ?? 5);
                 if ($doc_max > $max_days) $max_days = $doc_max;
             }
@@ -86,16 +99,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Release date from slowest document
         $tentative_release_date = calculateReleaseDate($max_days > 0 ? $max_days : 5);
 
-        // Insert request (documentary_stamp = 0)
         $stmt = $pdo->prepare("
             INSERT INTO requests
-                (control_number, user_id, purpose, payment_method, total_amount, documentary_stamp, tentative_release_date)
-            VALUES (?, ?, ?, ?, ?, 0, ?)
+                (control_number, user_id, purpose, payment_method, total_amount, tentative_release_date)
+            VALUES (?, ?, ?, ?, ?, ?)
         ");
         $stmt->execute([$control_number, $user_id, $purpose, $payment_method, $total, $tentative_release_date]);
         $request_id = $pdo->lastInsertId();
 
-        // Insert request items
         foreach ($items as $item) {
             $pdo->prepare("
                 INSERT INTO request_items (request_id, document_id, quantity, unit_price, subtotal)
@@ -109,7 +120,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
         }
 
-        // Redirect to feedback if not yet submitted, otherwise show success
+        // Log request creation to history
+        $student_name = trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? ''));
+        $pdo->prepare("INSERT INTO request_history (request_id, old_status, new_status, changed_by, notes) VALUES (?, ?, ?, ?, ?)")
+            ->execute([$request_id, null, 'Submitted', $student_name ?: 'Student', 'Request submitted by student']);
+
+        $docNames = [];
+        foreach ($items as $item) $docNames[] = $item['doc']['document_name'] . ' x' . $item['qty'];
+        notifyAdminsNewRequest($pdo, [
+            'control_number' => $control_number,
+            'documents' => implode(', ', $docNames),
+            'total_amount' => $total,
+            'payment_method' => $payment_method,
+            'date_filed' => date('Y-m-d H:i:s'),
+        ], ['first_name' => $user['first_name'] ?? '', 'last_name' => $user['last_name'] ?? '', 'student_number' => $user['student_number'] ?? '']);
+
         $fb_check = $pdo->prepare("SELECT id FROM feedback WHERE user_id = ?");
         $fb_check->execute([$user_id]);
         if (!$fb_check->fetch()) {
@@ -117,6 +142,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit();
         }
 
+        $submitted_payment_method = $payment_method;
         $success = true;
     }
 }
@@ -131,6 +157,14 @@ $purposes = [
     'Government Requirement',
     'Others',
 ];
+
+// Payment method info from system_settings
+$pm_settings_stmt = $pdo->query("SELECT setting_key, setting_value FROM system_settings
+    WHERE setting_key IN ('gcash_number','gcash_qr_path','bank_name','bank_account_name','bank_account_number')");
+$pm_cfg = [];
+foreach ($pm_settings_stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+    $pm_cfg[$r['setting_key']] = $r['setting_value'];
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -179,7 +213,6 @@ $purposes = [
         .form-control, .form-select { font-size: 13px; border-radius: 4px; border: 1px solid #ccc; padding: 7px 10px; }
         .form-control:focus, .form-select:focus { border-color: var(--pup-red); box-shadow: 0 0 0 2px rgba(109,26,26,0.12); }
 
-        /* Payment method cards */
         .payment-options { display: flex; gap: 12px; flex-wrap: wrap; }
         .payment-option { flex: 1; min-width: 180px; }
         .payment-option input[type="radio"] { display: none; }
@@ -198,7 +231,6 @@ $purposes = [
         }
         .payment-option input[type="radio"]:checked + label i { color: var(--pup-red); }
 
-        /* Category tabs */
         .doc-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 16px; }
         .doc-tab-btn {
             background: #f0f0f0; border: 1px solid #ccc; color: #555;
@@ -207,7 +239,6 @@ $purposes = [
         }
         .doc-tab-btn:hover, .doc-tab-btn.active { background: var(--pup-red); color: white; border-color: var(--pup-red); }
 
-        /* Document table */
         .doc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
         .doc-table thead tr { background: #e8e8e8; }
         .doc-table th { padding: 9px 12px; font-weight: 600; color: #333; border: 1px solid #ddd; font-size: 12px; }
@@ -221,7 +252,6 @@ $purposes = [
         .doc-category { display: none; }
         .doc-category.active { display: block; }
 
-        /* Totals */
         .totals-table { width: 100%; font-size: 13px; }
         .totals-table td { padding: 6px 12px; }
         .totals-table .total-label { text-align: right; color: #555; width: 70%; }
@@ -240,12 +270,32 @@ $purposes = [
         .footer-pup { background: #f8f8f8; border-top: 1px solid #ddd; padding: 12px 20px; text-align: center; font-size: 12px; color: #666; margin-top: 20px; }
         .footer-pup a { color: var(--pup-red); text-decoration: none; }
 
+        .scroll-hint { display: none; font-size: 11px; color: #aaa; text-align: center; margin-bottom: 4px; }
+
+        @media (max-width: 600px) {
+            .doc-table-wrapper { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            .doc-table { min-width: 480px; }
+            .doc-table th, .doc-table td { font-size: 12px; padding: 6px 8px; }
+            .scroll-hint { display: block; }
+            .payment-options { flex-direction: column; }
+            .payment-option { min-width: 100% !important; }
+            .doc-tabs { flex-wrap: wrap; }
+            .content-wrapper { padding: 0 8px 40px; }
+        }
+        .tabs-bar .nav-tabs {
+            overflow-x: auto;
+            flex-wrap: nowrap;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        .tabs-bar .nav-tabs::-webkit-scrollbar { display: none; }
+        .tabs-bar .nav-link { white-space: nowrap; }
+
         .success-box { background: #eaf4e8; border: 1px solid #b8ddb4; border-radius: 6px; padding: 24px; text-align: center; }
         .success-box h4 { color: #2d6a27; margin-bottom: 8px; }
         .success-box p { color: #555; font-size: 13px; }
         .success-box .control-num { font-size: 20px; font-weight: 700; color: var(--pup-red); margin: 10px 0; }
 
-        /* Order Summary modal */
         .modal-header { background: var(--pup-red); color: white; }
         .modal-header .btn-close { filter: invert(1); }
         .summary-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -256,7 +306,6 @@ $purposes = [
 </head>
 <body>
 
-<!-- NAVBAR -->
 <nav class="navbar-pup">
     <a href="index.php" class="brand">
         <img src="../assets/images/pup-logo.png" alt="PUP" onerror="this.style.display='none'">
@@ -279,7 +328,6 @@ $purposes = [
     </div>
 </nav>
 
-<!-- TABS -->
 <div class="tabs-bar">
     <ul class="nav nav-tabs">
         <li class="nav-item"><a class="nav-link" href="index.php"><i class="fas fa-user"></i> Profile</a></li>
@@ -289,7 +337,6 @@ $purposes = [
     </ul>
 </div>
 
-<!-- CONTENT -->
 <div class="content-wrapper">
 
     <?php if (!empty($error)): ?>
@@ -306,23 +353,25 @@ $purposes = [
                     <i class="fas fa-check-circle" style="font-size:40px; color:#2d6a27;"></i>
                     <h4 class="mt-3">Request Submitted Successfully!</h4>
                     <div class="control-num"><?= htmlspecialchars($control_number) ?></div>
-                    <p>Your document request has been submitted. Please proceed to pay and present or upload your proof of payment in the <strong>Requests</strong> tab.</p>
-                    <div class="mt-3 d-flex justify-content-center gap-2">
-                        <a href="requests.php" class="btn btn-sm" style="background:var(--pup-red); color:white;">View My Requests</a>
-                        <a href="new_request.php" class="btn btn-sm btn-outline-secondary">New Request</a>
-                    </div>
+                    <p>Follow the steps in the popup to complete your payment. Please proceed to pay and present or upload your proof of payment in the <strong>Requests</strong> tab.</p>
                 </div>
             </div>
         </div>
 
     <?php else: ?>
 
+    <?php if ($blocked_for_verification): ?>
+    <div class="alert alert-warning py-3 mb-3" style="font-size:13px; font-weight:600;">
+        <i class="fas fa-ban me-2"></i> Your account is pending verification. You cannot submit new requests until approved.
+    </div>
+    <?php endif; ?>
+
     <form method="POST" action="" id="requestForm">
+        <?= csrf_field() ?>
         <div class="section-card">
             <div class="section-header">New Request</div>
             <div class="section-body">
 
-                <!-- Student Info (read only) -->
                 <div class="row mb-4">
                     <div class="col-md-6">
                         <label class="form-label">Program/Course</label>
@@ -338,7 +387,6 @@ $purposes = [
                     </div>
                 </div>
 
-                <!-- Purpose -->
                 <div class="row mb-4">
                     <div class="col-md-6">
                         <label class="form-label">Purpose of Request <span style="color:var(--pup-red);">*</span></label>
@@ -360,32 +408,6 @@ $purposes = [
                     </div>
                 </div>
 
-                <!-- Payment Method -->
-                <div class="mb-4">
-                    <label class="form-label">Payment Method <span style="color:var(--pup-red);">*</span></label>
-                    <div class="payment-options">
-                        <div class="payment-option">
-                            <input type="radio" name="payment_method" id="pm_cashier"
-                                value="Walk-in (Cashier)"
-                                <?= (isset($_POST['payment_method']) && $_POST['payment_method'] === 'Walk-in (Cashier)') ? 'checked' : '' ?>>
-                            <label for="pm_cashier">
-                                <i class="fas fa-cash-register"></i>
-                                Walk-in (Cashier)
-                            </label>
-                        </div>
-                        <div class="payment-option">
-                            <input type="radio" name="payment_method" id="pm_bankslip"
-                                value="Walk-in (Bank Slip)"
-                                <?= (isset($_POST['payment_method']) && $_POST['payment_method'] === 'Walk-in (Bank Slip)') ? 'checked' : '' ?>>
-                            <label for="pm_bankslip">
-                                <i class="fas fa-receipt"></i>
-                                Walk-in (Bank Slip)
-                            </label>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Document Type Tabs -->
                 <div class="mb-2">
                     <label class="form-label">
                         Type of Document <span style="color:var(--pup-red);">*</span>
@@ -406,10 +428,11 @@ $purposes = [
                 <p class="hint-text">* Processing Time may vary depending on request load, number of documents requested, and year of admission.</p>
                 <p class="hint-text">** Price may change without prior notice. The Office may request additional payment when needed.</p>
 
-                <!-- Document Tables per Category -->
                 <?php $first = true; foreach ($categories as $cat => $docs): ?>
                 <div class="doc-category <?= $first ? 'active' : '' ?>"
                     id="cat-<?= htmlspecialchars(str_replace(' ', '_', $cat)) ?>">
+                    <p class="scroll-hint"><i class="fas fa-arrows-alt-h me-1"></i>Scroll to see all columns</p>
+                    <div class="doc-table-wrapper">
                     <table class="doc-table">
                         <thead>
                             <tr>
@@ -422,7 +445,7 @@ $purposes = [
                         </thead>
                         <tbody>
                             <?php foreach ($docs as $doc): ?>
-                            <tr onclick="toggleDoc(<?= $doc['id'] ?>)" style="cursor:pointer;">
+                            <tr onclick="rowClickDoc(<?= $doc['id'] ?>)" style="cursor:pointer;">
                                 <td style="text-align:center;">
                                     <input type="checkbox" name="doc_ids[]"
                                         value="<?= $doc['id'] ?>"
@@ -442,10 +465,10 @@ echo $min === $max
                                 <td>
                                     <input type="number" name="quantities[<?= $doc['id'] ?>]"
                                         id="qty_<?= $doc['id'] ?>"
-                                        class="qty-input" value="1" min="1" max="10"
+                                        class="qty-input" value="1" min="1" max="20"
                                         disabled
                                         onclick="event.stopPropagation()"
-                                        oninput="updateTotal()">
+                                        oninput="validateQty(this); updateTotal();">
                                 </td>
                                 <td style="text-align:right;">
                                     ₱ <span id="price_<?= $doc['id'] ?>"><?= number_format($doc['price'], 2) ?></span>
@@ -457,10 +480,10 @@ echo $min === $max
                             <?php endforeach; ?>
                         </tbody>
                     </table>
+                    </div><!-- end doc-table-wrapper -->
                 </div>
                 <?php $first = false; endforeach; ?>
 
-                <!-- Totals -->
                 <div class="mt-4">
                     <table class="totals-table">
                         <tr class="grand-total">
@@ -472,12 +495,96 @@ echo $min === $max
                     </table>
                 </div>
 
+                <div class="mb-4 mt-4">
+                    <label class="form-label">Payment Method <span style="color:var(--pup-red);">*</span></label>
+                    <div class="payment-options">
+                        <div class="payment-option">
+                            <input type="radio" name="payment_method" id="pm_cashier"
+                                value="Direct Payment (Cashier)"
+                                onchange="showPaymentInfo()"
+                                <?= (isset($_POST['payment_method']) && $_POST['payment_method'] === 'Direct Payment (Cashier)') ? 'checked' : '' ?>>
+                            <label for="pm_cashier">
+                                <i class="fas fa-cash-register"></i>
+                                Direct Payment (Cashier)
+                            </label>
+                        </div>
+                        <div class="payment-option">
+                            <input type="radio" name="payment_method" id="pm_gcash"
+                                value="GCash"
+                                onchange="showPaymentInfo()"
+                                <?= (isset($_POST['payment_method']) && $_POST['payment_method'] === 'GCash') ? 'checked' : '' ?>>
+                            <label for="pm_gcash">
+                                <i class="fas fa-mobile-alt"></i>
+                                GCash
+                            </label>
+                        </div>
+                        <div class="payment-option">
+                            <input type="radio" name="payment_method" id="pm_bank"
+                                value="Bank Deposit (LandBank)"
+                                onchange="showPaymentInfo()"
+                                <?= (isset($_POST['payment_method']) && $_POST['payment_method'] === 'Bank Deposit (LandBank)') ? 'checked' : '' ?>>
+                            <label for="pm_bank">
+                                <i class="fas fa-university"></i>
+                                Bank Deposit (LandBank)
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Contextual info panels, shown based on selection -->
+                    <div id="pmInfo_cashier" class="pm-info-panel" style="display:none;">
+                        <div class="alert alert-secondary py-2 px-3 mb-0 mt-3" style="font-size:12px;">
+                            <i class="fas fa-info-circle me-1"></i>
+                            <strong>Direct Payment (Cashier):</strong> After submitting your request, proceed to the PUP Biñan Cashier's Office during office hours to pay.
+                            Upload your official receipt in the <em>Requests</em> tab as proof of payment.
+                        </div>
+                    </div>
+                    <div id="pmInfo_gcash" class="pm-info-panel" style="display:none;">
+                        <div class="alert alert-primary py-2 px-3 mb-0 mt-3" style="font-size:12px;">
+                            <i class="fas fa-mobile-alt me-1"></i>
+                            <strong>GCash Payment:</strong>
+                            <?php if (!empty($pm_cfg['gcash_number'])): ?>
+                                Send payment to <strong><?= htmlspecialchars($pm_cfg['gcash_number']) ?></strong>.
+                            <?php else: ?>
+                                GCash number will be provided by the Registrar's Office.
+                            <?php endif; ?>
+                            <?php if (!empty($pm_cfg['gcash_qr_path'])): ?>
+                                <div class="mt-2">
+                                    <img src="<?= htmlspecialchars($pm_cfg['gcash_qr_path']) ?>"
+                                         alt="GCash QR Code" style="max-height:160px; border:1px solid #ccc; border-radius:4px;">
+                                </div>
+                            <?php endif; ?>
+                            <div class="mt-1">After paying, upload your GCash screenshot in the <em>Requests</em> tab as proof of payment.</div>
+                        </div>
+                    </div>
+                    <div id="pmInfo_bank" class="pm-info-panel" style="display:none;">
+                        <div class="alert alert-warning py-2 px-3 mb-0 mt-3" style="font-size:12px; color:#4d3800;">
+                            <i class="fas fa-university me-1"></i>
+                            <strong>Bank Deposit (LandBank):</strong>
+                            <?php if (!empty($pm_cfg['bank_name']) || !empty($pm_cfg['bank_account_name'])): ?>
+                                Deposit to:
+                                <?php if (!empty($pm_cfg['bank_name'])): ?>
+                                    <strong><?= htmlspecialchars($pm_cfg['bank_name']) ?></strong> —
+                                <?php endif; ?>
+                                <?php if (!empty($pm_cfg['bank_account_name'])): ?>
+                                    Account Name: <strong><?= htmlspecialchars($pm_cfg['bank_account_name']) ?></strong>
+                                <?php endif; ?>
+                                <?php if (!empty($pm_cfg['bank_account_number'])): ?>
+                                    | Account No.: <strong><?= htmlspecialchars($pm_cfg['bank_account_number']) ?></strong>
+                                <?php endif; ?>
+                            <?php else: ?>
+                                Bank deposit details will be provided by the Registrar's Office.
+                            <?php endif; ?>
+                            <div class="mt-1">After depositing, upload your deposit slip in the <em>Requests</em> tab as proof of payment.</div>
+                        </div>
+                    </div>
+                </div>
+
             </div>
         </div>
 
         <div class="text-end">
             <!-- Triggers Order Summary modal, does NOT submit directly -->
-            <button type="button" class="btn-submit-req" onclick="openOrderSummary()">
+            <button type="button" class="btn-submit-req" <?= $blocked_for_verification ? 'disabled title="Account pending verification"' : 'onclick="openOrderSummary()"' ?>>
                 <i class="fas fa-paper-plane me-2"></i>Submit Request
             </button>
         </div>
@@ -487,13 +594,12 @@ echo $min === $max
 
 </div>
 
-<!-- FOOTER -->
 <div class="footer-pup">
     © <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus |
-    <a href="#">Terms of Use</a> | <a href="#">Privacy Statement</a>
+    <a href="#" data-bs-toggle="modal" data-bs-target="#termsModal">Terms of Use</a> |
+    <a href="#" data-bs-toggle="modal" data-bs-target="#privacyModal">Privacy Statement</a>
 </div>
 
-<!-- ORDER SUMMARY MODAL -->
 <div class="modal fade" id="orderSummaryModal" tabindex="-1" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
@@ -559,9 +665,53 @@ echo $min === $max
     </div>
 </div>
 
+<!-- What's Next modal -->
+<div class="modal fade" id="whatsNextModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header" style="background:var(--pup-red); color:white;">
+                <h5 class="modal-title"><i class="fas fa-check-circle me-2"></i>Request Submitted</h5>
+            </div>
+            <div class="modal-body" style="font-size:13px;">
+                <div style="text-align:center; margin-bottom:16px;">
+                    <div style="font-size:11px; color:#888; text-transform:uppercase; letter-spacing:1px;">Control Number</div>
+                    <div style="font-size:22px; font-weight:700; color:var(--pup-red);"><?= htmlspecialchars($control_number) ?></div>
+                </div>
+                <ol id="whatsNextSteps" style="padding-left:18px; margin:0;">
+                    <li id="wnStep1" style="margin-bottom:10px;"></li>
+                    <li id="wnStep2" style="margin-bottom:10px;"></li>
+                    <li style="margin-bottom:10px;">Before handing over your stamped receipt at the Registrar's window, take a clear photo of it. This is your personal copy — keep it safe.</li>
+                    <li style="margin-bottom:10px;">Present the original stamped official receipt at the Registrar's window to have your request officially processed.</li>
+                    <li style="margin-bottom:10px;">Upload your photo of the stamped receipt in the Requests tab. This serves as your file copy in the system.</li>
+                    <li style="margin-bottom:10px;">Monitor your request status in the Requests tab. You will receive an email notification each time your status is updated.</li>
+                    <li>Once your request is marked "Ready for Pickup," visit the Registrar's Office with a valid ID and your control number to claim your documents.</li>
+                </ol>
+            </div>
+            <div class="modal-footer" style="justify-content:center;">
+                <a href="requests.php" class="btn" style="background:var(--pup-red); color:white; font-weight:600; padding:8px 28px;">Go to My Requests</a>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-    // Category tab switching
+    const wnMethod = <?= json_encode($submitted_payment_method) ?>;
+    const wnSteps12 = {
+        'Direct Payment (Cashier)': ['Proceed to the PUP Biñan Cashier\'s Office to settle the payment. You may pay in cash or via GCash at the cashier\'s terminal.', 'The cashier will issue you an official receipt with a stamp. This is your proof of payment.'],
+        'GCash': ['Send the exact payment amount to the GCash number provided during request submission. Take a clear screenshot of the confirmed transaction before leaving the app.', 'Present your GCash screenshot at the Cashier\'s Office. The cashier will issue you an official receipt with a stamp.'],
+        'Bank Deposit (LandBank)': ['Deposit the exact amount to the LandBank account provided during request submission. Keep your bank deposit slip — you will need it.', 'Present your bank deposit slip at the Cashier\'s Office. The cashier will issue you an official receipt with a stamp.']
+    };
+    document.addEventListener('DOMContentLoaded', function() {
+        <?php if ($success): ?>
+            const s = wnSteps12[wnMethod] || wnSteps12['Direct Payment (Cashier)'];
+            document.getElementById('wnStep1').textContent = s[0];
+            document.getElementById('wnStep2').textContent = s[1];
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('whatsNextModal')).show();
+        <?php endif; ?>
+    });
+</script>
+<script>
     function showCategory(cat, btn) {
         document.querySelectorAll('.doc-category').forEach(el => el.classList.remove('active'));
         document.querySelectorAll('.doc-tab-btn').forEach(el => el.classList.remove('active'));
@@ -570,39 +720,62 @@ echo $min === $max
         btn.classList.add('active');
     }
 
-    // Toggle document checkbox + qty
+    // Validate and clamp quantity between 1 and 20
+    function validateQty(input) {
+        let val = parseInt(input.value);
+        if (isNaN(val) || val < 1) val = 1;
+        if (val > 20) val = 20;
+        input.value = val;
+    }
+
+    // Row click: toggle checkbox then call toggleDoc
+    function rowClickDoc(docId) {
+        const cb = document.getElementById('doc_' + docId);
+        cb.checked = !cb.checked;
+        toggleDoc(docId);
+    }
+
+    // Toggle document checkbox + qty (reads actual checkbox state — no blind flip)
     function toggleDoc(docId) {
         const cb  = document.getElementById('doc_' + docId);
         const qty = document.getElementById('qty_' + docId);
-        cb.checked     = !cb.checked;
-        qty.disabled   = !cb.checked;
-        if (!cb.checked) qty.value = 1;
+        qty.disabled = !cb.checked;
+        if (!cb.checked) {
+            qty.value = 1;
+        }
         updateTotal();
     }
 
-    // Recalculate total
     function updateTotal() {
         let total = 0;
         document.querySelectorAll('input[name="doc_ids[]"]').forEach(cb => {
             if (cb.checked) {
                 const id    = cb.value;
                 const price = parseFloat(document.getElementById('unitprice_' + id).value);
-                const qty   = parseInt(document.getElementById('qty_' + id).value) || 1;
+                const qtyInput = document.getElementById('qty_' + id);
+                let qty     = parseInt(qtyInput.value);
+                if (isNaN(qty) || qty < 1) qty = 1;
+                if (qty > 20) qty = 20;
                 total += price * qty;
             }
         });
         document.getElementById('grandTotal').textContent = total.toFixed(2);
     }
 
-    // Open order summary modal
     function openOrderSummary() {
-        const form    = document.getElementById('requestForm');
-        const purpose = form.querySelector('select[name="purpose"]').value;
-        const pmRadio = form.querySelector('input[name="payment_method"]:checked');
+        const form        = document.getElementById('requestForm');
+        const purposeSel  = form.querySelector('select[name="purpose"]');
+        const purpose     = purposeSel ? purposeSel.value : '';
+        const otherInput  = document.getElementById('purposeOtherInput');
+        const pmRadio     = form.querySelector('input[name="payment_method"]:checked');
 
-        // Validate before showing modal
         if (!purpose) {
             alert('Please select a purpose for your request.');
+            return;
+        }
+        if (purpose === 'Others' && (!otherInput || !otherInput.value.trim())) {
+            alert('Please specify your purpose in the text box.');
+            if (otherInput) otherInput.focus();
             return;
         }
         if (!pmRadio) {
@@ -617,6 +790,9 @@ echo $min === $max
         }
 
         const paymentMethod = pmRadio.value;
+        const displayPurpose = (purpose === 'Others' && otherInput && otherInput.value.trim())
+            ? 'Others: ' + otherInput.value.trim()
+            : purpose;
         let total    = 0;
         let rows     = '';
         let maxDays  = 0;
@@ -625,7 +801,10 @@ echo $min === $max
             const id       = cb.value;
             const name     = document.getElementById('docname_' + id).value;
             const price    = parseFloat(document.getElementById('unitprice_' + id).value);
-            const qty      = parseInt(document.getElementById('qty_' + id).value) || 1;
+            const qtyInput = document.getElementById('qty_' + id);
+            let qty        = parseInt(qtyInput.value);
+            if (isNaN(qty) || qty < 1) qty = 1;
+            if (qty > 20) qty = 20;
             const subtotal = price * qty;
             const docMax   = parseInt(document.getElementById('maxdays_' + id).value) || 5;
             total   += subtotal;
@@ -638,23 +817,23 @@ echo $min === $max
             </tr>`;
         });
 
-        // Calculate estimated release date (working days, skip weekends)
         const releaseDate = addWorkingDays(maxDays);
         const releaseFmt  = releaseDate.toLocaleDateString('en-PH', {
             year: 'numeric', month: 'long', day: 'numeric'
         });
 
-        document.getElementById('summaryPurpose').textContent     = purpose;
+        document.getElementById('summaryPurpose').textContent     = displayPurpose;
         document.getElementById('summaryPayment').textContent     = paymentMethod;
         document.getElementById('summaryReleaseDate').textContent = releaseFmt;
         document.getElementById('summaryItems').innerHTML         = rows;
         document.getElementById('summaryTotal').textContent       = total.toFixed(2);
 
-        // Dynamic notice based on payment method
-        const notice = paymentMethod === 'Walk-in (Cashier)'
-            ? '<i class="fas fa-info-circle me-1"></i> You selected <strong>Walk-in (Cashier)</strong>. Please proceed to the PUP Biñan Cashier\'s Office to settle payment after submitting.'
-            : '<i class="fas fa-info-circle me-1"></i> You selected <strong>Walk-in (Bank Slip)</strong>. After submitting, upload your bank deposit slip in the Requests tab as proof of payment.';
-        document.getElementById('summaryNotice').innerHTML = notice;
+        const noticeMap = {
+            'Direct Payment (Cashier)': '<i class="fas fa-cash-register me-1"></i> You selected <strong>Direct Payment (Cashier)</strong>. After submitting, visit the PUP Biñan Cashier\'s Office to pay, then upload your receipt in the Requests tab.',
+            'GCash':                    '<i class="fas fa-mobile-alt me-1"></i> You selected <strong>GCash</strong>. After paying, upload your GCash screenshot in the Requests tab to confirm payment.',
+            'Bank Deposit (LandBank)':  '<i class="fas fa-university me-1"></i> You selected <strong>Bank Deposit (LandBank)</strong>. After depositing, upload your deposit slip in the Requests tab to confirm payment.',
+        };
+        document.getElementById('summaryNotice').innerHTML = noticeMap[paymentMethod] || '';
 
         new bootstrap.Modal(document.getElementById('orderSummaryModal')).show();
     }
@@ -668,20 +847,30 @@ echo $min === $max
             const dow = date.getDay(); // 0=Sun, 6=Sat
             if (dow !== 0 && dow !== 6) added++;
         }
-        // Shift off weekends
         while (date.getDay() === 0 || date.getDay() === 6) {
             date.setDate(date.getDate() + 1);
         }
         return date;
     }
 
-    // Confirm and submit form
     function confirmSubmit() {
         bootstrap.Modal.getInstance(document.getElementById('orderSummaryModal')).hide();
         document.getElementById('requestForm').submit();
     }
 
-    // Show/hide "Others" free-text box
+    function showPaymentInfo() {
+        const panels = { cashier: 'pmInfo_cashier', GCash: 'pmInfo_gcash', bank: 'pmInfo_bank' };
+        const radios  = { pm_cashier: 'cashier', pm_gcash: 'GCash', pm_bank: 'bank' };
+        Object.values(panels).forEach(id => { document.getElementById(id).style.display = 'none'; });
+        const checked = document.querySelector('input[name="payment_method"]:checked');
+        if (checked) {
+            const key = radios[checked.id];
+            if (key) document.getElementById(panels[key]).style.display = 'block';
+        }
+    }
+    // Show panel on load if POST brought back a selection
+    showPaymentInfo();
+
     document.querySelector('select[name="purpose"]').addEventListener('change', function () {
         const box = document.getElementById('othersBox');
         const inp = document.getElementById('purposeOtherInput');
@@ -702,5 +891,6 @@ echo $min === $max
         }
     })();
 </script>
+<?php include '../includes/legal_modals.php'; ?>
 </body>
 </html>

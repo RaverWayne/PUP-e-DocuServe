@@ -1,26 +1,33 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require_once '../config/db.php';
+require_once "../includes/session_timeout.php";
 
-if (!isset($_SESSION['admin_id']) || $_SESSION['admin_role'] !== 'admin') {
+if (!isset($_SESSION['admin_id']) || ($_SESSION['admin_role'] ?? '') !== 'admin') {
     header("Location: ../auth/login.php");
     exit();
 }
 
+// Kept because sidebar.php / admin_topbar.php may read these
 $admin_id   = $_SESSION['admin_id'];
-$admin_name = $_SESSION['admin_name'];
+$admin_name = $_SESSION['admin_name'] ?? '';
 
-// Summary counts
-$total     = $pdo->query("SELECT COUNT(*) FROM requests")->fetchColumn();
-$pending   = $pdo->query("SELECT COUNT(*) FROM requests WHERE request_status = 'Pending'")->fetchColumn();
-$processing = $pdo->query("SELECT COUNT(*) FROM requests WHERE request_status = 'Processing'")->fetchColumn();
-$ready     = $pdo->query("SELECT COUNT(*) FROM requests WHERE request_status = 'Ready for Pickup'")->fetchColumn();
-$claimed   = $pdo->query("SELECT COUNT(*) FROM requests WHERE request_status = 'Claimed'")->fetchColumn();
-$walkin    = $pdo->query("SELECT COUNT(*) FROM requests WHERE bank_slip_path = 'walkin' AND payment_status = 'Pending Verification'")->fetchColumn();
-$unpaid    = $pdo->query("SELECT COUNT(*) FROM requests WHERE payment_status = 'Unpaid'")->fetchColumn();
-$pending_payment = $pdo->query("SELECT COUNT(*) FROM requests WHERE payment_status = 'Pending Verification'")->fetchColumn();
+$total           = (int)$pdo->query("SELECT COUNT(*) FROM requests")->fetchColumn();
+$pending         = (int)$pdo->query("SELECT COUNT(*) FROM requests WHERE request_status = 'Submitted'")->fetchColumn();
+$processing      = (int)$pdo->query("SELECT COUNT(*) FROM requests WHERE request_status = 'Being Processed'")->fetchColumn();
+$ready           = (int)$pdo->query("SELECT COUNT(*) FROM requests WHERE request_status = 'Ready for Pickup'")->fetchColumn();
+$claimed         = (int)$pdo->query("SELECT COUNT(*) FROM requests WHERE request_status = 'Claimed'")->fetchColumn();
+$pending_payment = (int)$pdo->query("SELECT COUNT(*) FROM requests WHERE payment_status = 'Payment Submitted'")->fetchColumn();
 
-// Recent requests
+$overdue_count = (int)$pdo->query("
+    SELECT COUNT(*) FROM requests
+    WHERE request_status IN ('Submitted', 'Being Processed')
+      AND tentative_release_date IS NOT NULL
+      AND tentative_release_date < CURDATE()
+")->fetchColumn();
+
 $recent = $pdo->query("
     SELECT r.*, u.first_name, u.last_name, u.course,
            GROUP_CONCAT(d.document_name SEPARATOR ', ') as documents
@@ -46,7 +53,6 @@ $recent = $pdo->query("
         :root { --pup-red: #6D1A1A; --pup-gold: #FFD700; }
         body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
 
-        /* SIDEBAR */
         .sidebar {
             position: fixed; top: 0; left: 0;
             width: 220px; height: 100vh;
@@ -95,7 +101,6 @@ $recent = $pdo->query("
         .sidebar-footer a { color: #f66; text-decoration: none; font-size: 12px; }
         .sidebar-footer a:hover { color: #ff8888; }
 
-        /* MAIN CONTENT */
         .main-content {
             margin-left: 220px;
             min-height: 100vh;
@@ -114,7 +119,6 @@ $recent = $pdo->query("
 
         .page-content { padding: 24px; flex: 1; }
 
-        /* CARDS */
         .summary-grid {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
@@ -155,7 +159,6 @@ $recent = $pdo->query("
         .card-teal { border-left-color: #16a085; }
         .card-teal .card-icon { background: #16a085; }
 
-        /* TABLES */
         .section-card { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px; }
         .section-header { background: #f5f5f5; padding: 12px 18px; font-weight: 700; font-size: 13px; color: #333; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
 
@@ -191,51 +194,17 @@ $recent = $pdo->query("
 </head>
 <body>
 
-<!-- SIDEBAR -->
-<div class="sidebar">
-    <div class="sidebar-brand">
-        <img src="../assets/images/pup-logo.png" alt="PUP" onerror="this.style.display='none'">
-        <div class="sidebar-brand-text">
-            PUP e-DocuServe
-            <span>Biñan Campus</span>
-        </div>
-    </div>
-    <div class="sidebar-role"><i class="fas fa-user-shield me-2"></i>Admin Panel</div>
-    <nav class="sidebar-nav">
-        <div class="nav-section">Main</div>
-        <a href="index.php" class="active"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
-        <a href="manage_requests.php"><i class="fas fa-file-alt"></i> Manage Requests
-            <?php if ($pending > 0): ?>
-                <span class="badge bg-danger ms-auto"><?= $pending ?></span>
-            <?php endif; ?>
-        </a>
-        <a href="walkin_requests.php"><i class="fas fa-walking"></i> Walk-in Payments
-            <?php if ($walkin > 0): ?>
-                <span class="walkin-badge ms-auto"><?= $walkin ?></span>
-            <?php endif; ?>
-        </a>
-        <div class="nav-section">Users</div>
-        <a href="students.php"><i class="fas fa-users"></i> Students</a>
-        <div class="nav-section">Account</div>
-        <a href="account_settings.php"><i class="fas fa-cog"></i> Account Settings</a>
-    </nav>
-    <div class="sidebar-footer">
-        <div style="margin-bottom:6px;">Logged in as <strong style="color:#ccc;"><?= htmlspecialchars($admin_name) ?></strong></div>
-        <a href="../auth/logout.php"><i class="fas fa-sign-out-alt me-1"></i>Logout</a>
-    </div>
-</div>
+<?php $current_page = 'dashboard'; include 'sidebar.php'; ?>
 
-<!-- MAIN CONTENT -->
 <div class="main-content">
     <div class="topbar">
         <div class="topbar-title"><i class="fas fa-tachometer-alt me-2" style="color:var(--pup-red);"></i>Dashboard</div>
-        <div class="topbar-user">Welcome, <strong><?= htmlspecialchars($admin_name) ?></strong> &nbsp;|&nbsp; <?= date('F d, Y') ?></div>
+        <?php $account_href = 'account_settings.php'; include __DIR__ . '/../includes/admin_topbar.php'; ?>
     </div>
 
     <div class="page-content">
 
-        <!-- SUMMARY CARDS ROW 1 -->
-        <div class="summary-grid">
+        <div class="summary-grid" style="grid-template-columns: repeat(3, 1fr);">
             <div class="summary-card card-red">
                 <div class="card-icon"><i class="fas fa-file-alt"></i></div>
                 <div class="card-info">
@@ -247,7 +216,7 @@ $recent = $pdo->query("
                 <div class="card-icon"><i class="fas fa-clock"></i></div>
                 <div class="card-info">
                     <div class="card-num"><?= $pending ?></div>
-                    <div class="card-label">Pending Requests</div>
+                    <div class="card-label">Pending</div>
                 </div>
             </div>
             <div class="summary-card card-blue">
@@ -257,6 +226,9 @@ $recent = $pdo->query("
                     <div class="card-label">Processing</div>
                 </div>
             </div>
+        </div>
+
+        <div class="summary-grid" style="grid-template-columns: repeat(3, 1fr); margin-top: -8px;">
             <div class="summary-card card-green">
                 <div class="card-icon"><i class="fas fa-check-circle"></i></div>
                 <div class="card-info">
@@ -264,22 +236,11 @@ $recent = $pdo->query("
                     <div class="card-label">Ready for Pickup</div>
                 </div>
             </div>
-        </div>
-
-        <!-- SUMMARY CARDS ROW 2 -->
-        <div class="summary-grid" style="grid-template-columns: repeat(4,1fr); margin-top:-8px;">
             <div class="summary-card card-dark">
                 <div class="card-icon"><i class="fas fa-box"></i></div>
                 <div class="card-info">
                     <div class="card-num"><?= $claimed ?></div>
                     <div class="card-label">Claimed</div>
-                </div>
-            </div>
-            <div class="summary-card card-yellow">
-                <div class="card-icon"><i class="fas fa-walking"></i></div>
-                <div class="card-info">
-                    <div class="card-num"><?= $walkin ?></div>
-                    <div class="card-label">Walk-in Pending</div>
                 </div>
             </div>
             <div class="summary-card card-purple">
@@ -289,16 +250,18 @@ $recent = $pdo->query("
                     <div class="card-label">Pending Verification</div>
                 </div>
             </div>
-            <div class="summary-card card-teal">
-                <div class="card-icon"><i class="fas fa-exclamation-circle"></i></div>
-                <div class="card-info">
-                    <div class="card-num"><?= $unpaid ?></div>
-                    <div class="card-label">Unpaid</div>
-                </div>
-            </div>
         </div>
 
-        <!-- RECENT REQUESTS -->
+        <?php if ($overdue_count > 0): ?>
+            <div class="alert alert-danger d-flex align-items-center mb-3 py-2 px-3" role="alert" style="font-size:12px;">
+                <i class="fas fa-exclamation-circle me-2 fs-5"></i>
+                <div class="flex-grow-1">
+                    <strong>Attention Needed:</strong> There are <strong><?= $overdue_count ?></strong> active requests that have passed their tentative release date.
+                </div>
+                <a href="manage_requests.php?status=Pending" class="btn btn-sm btn-outline-danger ms-2" style="font-size:11px;">View Active Requests</a>
+            </div>
+        <?php endif; ?>
+
         <div class="section-card">
             <div class="section-header">
                 <span><i class="fas fa-history me-2" style="color:var(--pup-red);"></i>Recent Requests</span>
@@ -322,44 +285,44 @@ $recent = $pdo->query("
                         <?php if (empty($recent)): ?>
                             <tr><td colspan="8" style="text-align:center; color:#aaa; padding:30px;">No requests yet.</td></tr>
                         <?php else: ?>
-                        <?php foreach ($recent as $r): ?>
+                        <?php foreach ($recent as $r):
+                            $student_name = ($r['last_name'] !== null)
+                                ? $r['last_name'] . ', ' . $r['first_name']
+                                : 'Unknown student';
+                            $pmap = [
+                                'Awaiting Payment'  => ['danger', '✗ Unpaid'],
+                                'Payment Submitted' => ['warning text-dark', '⏳ Submitted'],
+                                'Payment Verified'  => ['success', '✔ Verified'],
+                            ];
+                            $pb = $pmap[$r['payment_status']] ?? ['secondary', $r['payment_status']];
+                            $smap = [
+                                'Submitted'        => 'secondary',
+                                'Being Processed'  => 'primary',
+                                'Ready for Pickup' => 'success',
+                                'Claimed'          => 'dark',
+                                'Cancelled'        => 'danger',
+                            ];
+                            $sc = $smap[$r['request_status']] ?? 'secondary';
+                        ?>
                         <tr>
                             <td><strong><?= htmlspecialchars($r['control_number']) ?></strong></td>
-                            <td><?= htmlspecialchars($r['last_name'] . ', ' . $r['first_name']) ?></td>
+                            <td><?= htmlspecialchars($student_name) ?></td>
                             <td style="max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                                 <?= htmlspecialchars($r['documents'] ?? 'N/A') ?>
                             </td>
-                            <td><?= htmlspecialchars($r['purpose']) ?></td>
+                            <td><?= htmlspecialchars($r['purpose'] ?? '') ?></td>
                             <td>
-                                <?php
-                                $pmap = [
-                                    'Unpaid'               => ['danger', '✗ Unpaid'],
-                                    'Pending Verification' => ['warning text-dark', '⏳ Pending'],
-                                    'Paid'                 => ['success', '✔ Paid'],
-                                ];
-                                $pb = $pmap[$r['payment_status']] ?? ['secondary', $r['payment_status']];
-                                ?>
-                                <span class="badge bg-<?= $pb[0] ?>"><?= $pb[1] ?></span>
+                                <span class="badge bg-<?= $pb[0] ?>"><?= htmlspecialchars($pb[1]) ?></span>
                                 <?php if ($r['bank_slip_path'] === 'walkin'): ?>
                                     <span class="walkin-badge">Walk-in</span>
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <?php
-                                $smap = [
-                                    'Pending'          => 'secondary',
-                                    'Processing'       => 'primary',
-                                    'Ready for Pickup' => 'success',
-                                    'Claimed'          => 'dark',
-                                    'Cancelled'        => 'danger',
-                                ];
-                                $sc = $smap[$r['request_status']] ?? 'secondary';
-                                ?>
-                                <span class="badge bg-<?= $sc ?>"><?= $r['request_status'] ?></span>
+                                <span class="badge bg-<?= $sc ?>"><?= htmlspecialchars($r['request_status']) ?></span>
                             </td>
                             <td><?= date('m/d/Y', strtotime($r['date_filed'])) ?></td>
                             <td>
-                                <a href="manage_requests.php?id=<?= $r['id'] ?>" class="btn-sm-action btn-manage">
+                                <a href="manage_requests.php?id=<?= (int)$r['id'] ?>" class="btn-sm-action btn-manage">
                                     <i class="fas fa-edit"></i> Manage
                                 </a>
                             </td>
