@@ -468,49 +468,6 @@ if (isset($_GET['export']) && $_GET['format'] === 'excel') {
     exit();
 }
 
-if (isset($_GET['export']) && $_GET['format'] === 'csv') {
-    $type      = $_GET['export'];
-    $date_from = $_GET['date_from'] ?? '2000-01-01';
-    $date_to   = $_GET['date_to']   ?? date('Y-m-d');
-
-    header('Content-Type: text/csv');
-    header('Content-Disposition: attachment; filename="' . $type . '_' . date('YmdHis') . '.csv"');
-    $out = fopen('php://output', 'w');
-
-    if ($type === 'requests') {
-        fputcsv($out, ['Control Number','Student Name','Course','Documents','Purpose','Payment Status','Request Status','Date Filed','Time Filed','Tentative Release']);
-        $rows = $pdo->prepare("
-            SELECT r.control_number, CONCAT(u.last_name,', ',u.first_name) as name,
-                   u.course,
-                   GROUP_CONCAT(d.document_name SEPARATOR '; ') as documents,
-                   r.purpose, r.payment_status, r.request_status,
-                   DATE(r.date_filed) as date_filed, TIME(r.date_filed) as time_filed,
-                   r.tentative_release_date
-            FROM requests r
-            LEFT JOIN users u ON r.user_id = u.id
-            LEFT JOIN request_items ri ON r.id = ri.request_id
-            LEFT JOIN documents d ON ri.document_id = d.id
-            WHERE DATE(r.date_filed) BETWEEN ? AND ?
-            GROUP BY r.id
-            ORDER BY r.date_filed DESC
-        ");
-        $rows->execute([$date_from, $date_to]);
-        foreach ($rows->fetchAll() as $row) fputcsv($out, $row);
-    }
-
-    if ($type === 'students') {
-        fputcsv($out, ['Student Number','Last Name','First Name','Middle Name','Email','Mobile','Course','Program Status','Year Admitted','Date Registered']);
-        $rows = $pdo->query("SELECT student_number, last_name, first_name, middle_name, email, mobile_number, course, program_status, year_admitted, created_at FROM users ORDER BY last_name");
-        foreach ($rows->fetchAll() as $row) fputcsv($out, $row);
-    }
-
-    fclose($out);
-
-    $pdo->prepare("INSERT INTO system_logs (action, performed_by, performed_by_id, performed_by_role) VALUES (?, ?, ?, ?)")
-        ->execute(["Exported $type data (CSV)", $admin_name, $_SESSION['admin_id'], $_SESSION['admin_role']]);
-    exit();
-}
-
 $current_page = 'export';
 ?>
 <!DOCTYPE html>
@@ -693,7 +650,7 @@ $current_page = 'export';
                 </div>
 
                 <div class="mb-3">
-                    <label style="font-size:12px; font-weight:600; color:#555; display:block; margin-bottom:6px;">PDF Page Orientation <span style="font-weight:400; color:#999;">(CSV is unaffected)</span></label>
+                    <label style="font-size:12px; font-weight:600; color:#555; display:block; margin-bottom:6px;">PDF Page Orientation</label>
                     <div class="btn-group" role="group">
                         <input type="radio" class="btn-check" name="pdf_orientation" id="orientLandscape" value="L" checked>
                         <label class="btn btn-outline-secondary btn-sm" for="orientLandscape" style="font-size:12px;"><i class="fas fa-file me-1" style="transform:rotate(90deg); display:inline-block;"></i> Landscape (recommended — wide tables)</label>
@@ -704,7 +661,7 @@ $current_page = 'export';
                 </div>
 
                 <div class="mb-4">
-                    <label style="font-size:12px; font-weight:600; color:#555; display:block; margin-bottom:6px;">PDF Paper Size <span style="font-weight:400; color:#999;">(CSV is unaffected)</span></label>
+                    <label style="font-size:12px; font-weight:600; color:#555; display:block; margin-bottom:6px;">PDF Paper Size</label>
                     <div class="btn-group" role="group">
                         <input type="radio" class="btn-check" name="pdf_paper_size" id="paperShort" value="LETTER" checked>
                         <label class="btn btn-outline-secondary btn-sm" for="paperShort" style="font-size:12px;"><i class="fas fa-file me-1"></i> Short (Letter, 8.5×11in)</label>
