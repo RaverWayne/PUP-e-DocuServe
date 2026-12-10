@@ -228,16 +228,31 @@ $logs = $pdo->query("SELECT * FROM system_logs ORDER BY created_at DESC LIMIT 5"
                                 $student_name = ($r['last_name'] !== null)
                                     ? $r['last_name'] . ', ' . $r['first_name']
                                     : 'Unknown student';
-                                $pmap = ['Awaiting Payment'=>['danger','✗'],'Payment Submitted'=>['warning text-dark','⏳'],'Payment Verified'=>['success','✔']];
+                                $pmap = ['Awaiting Payment'=>['danger','✗'],'Payment Submitted'=>['__amber','<i class="fas fa-clock me-1"></i>'],'Payment Verified'=>['success','✔']];
                                 $pb = $pmap[$r['payment_status']] ?? ['secondary','?'];
-                                $smap = ['Submitted'=>'secondary','Being Processed'=>'primary','Ready for Pickup'=>'success','Claimed'=>'dark','Cancelled'=>'danger'];
-                                $sc = $smap[$r['request_status']] ?? 'secondary';
+                                $smap = ['Being Processed'=>'primary','Ready for Pickup'=>'success','Claimed'=>'dark','Cancelled'=>'danger'];
+                                $sc = $smap[$r['request_status']] ?? null;
                             ?>
                             <tr>
                                 <td><strong style="font-size:12px;"><?= htmlspecialchars($r['control_number']) ?></strong></td>
                                 <td><?= htmlspecialchars($student_name) ?></td>
-                                <td><span class="badge bg-<?= $pb[0] ?>"><?= $pb[1] ?></span><?php if ($r['bank_slip_path']==='walkin'): ?> <span class="walkin-badge">WI</span><?php endif; ?></td>
-                                <td><span class="badge bg-<?= $sc ?>"><?= htmlspecialchars($r['request_status']) ?></span></td>
+                                <td>
+                                    <?php if ($pb[0] === '__amber'): ?>
+                                        <span class="badge" style="background:#e67e22;color:#fff;"><?= $pb[1] ?></span>
+                                    <?php else: ?>
+                                        <span class="badge bg-<?= $pb[0] ?>"><?= $pb[1] ?></span>
+                                    <?php endif; ?>
+                                    <?php if ($r['bank_slip_path']==='walkin'): ?> <span class="walkin-badge">WI</span><?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if ($r['request_status'] === 'Submitted'): ?>
+                                        <span class="badge" style="background:#555;color:#fff;">Submitted</span>
+                                    <?php elseif ($sc): ?>
+                                        <span class="badge bg-<?= $sc ?>"><?= htmlspecialchars($r['request_status']) ?></span>
+                                    <?php else: ?>
+                                        <span class="badge bg-secondary"><?= htmlspecialchars($r['request_status']) ?></span>
+                                    <?php endif; ?>
+                                </td>
                             </tr>
                             <?php endforeach; ?>
                             <?php endif; ?>
@@ -264,7 +279,7 @@ $logs = $pdo->query("SELECT * FROM system_logs ORDER BY created_at DESC LIMIT 5"
                             <tr>
                                 <td><?= htmlspecialchars($log['action']) ?></td>
                                 <td><?= htmlspecialchars($log['performed_by']) ?></td>
-                                <td style="font-size:11px; color:#888;"><?= date('m/d/Y H:i', strtotime($log['created_at'])) ?></td>
+                                <td style="font-size:11px; color:#888;"><?= date('m/d/Y h:i A', strtotime($log['created_at'])) ?></td>
                             </tr>
                             <?php endforeach; ?>
                             <?php endif; ?>

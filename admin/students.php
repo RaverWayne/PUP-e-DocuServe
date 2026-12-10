@@ -279,17 +279,17 @@ $years   = $pdo->query("SELECT DISTINCT year_admitted FROM users WHERE year_admi
             </form>
 
             <div style="overflow-x:auto;">
-                <table class="data-table">
+                <table class="data-table" role="table" aria-label="Registered students">
                     <thead>
                         <tr>
-                            <th>Full Name</th>
-                            <th>Student Number</th>
-                            <th>Course</th>
-                            <th>Year Admitted</th>
-                            <th>Program Status</th>
-                            <th>Verification Status</th>
-                            <th>Date Registered</th>
-                            <th style="text-align:center;">Actions</th>
+                            <th scope="col">Full Name</th>
+                            <th scope="col">Student Number</th>
+                            <th scope="col">Course</th>
+                            <th scope="col">Year Admitted</th>
+                            <th scope="col">Program Status</th>
+                            <th scope="col">Verification Status</th>
+                            <th scope="col">Date Registered</th>
+                            <th scope="col" style="text-align:center;">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -396,6 +396,7 @@ $years   = $pdo->query("SELECT DISTINCT year_admitted FROM users WHERE year_admi
                         <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555; width:180px;">Date of Birth</td><td id="spDob"></td></tr>
                         <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">Address</td><td id="spAddress"></td></tr>
                         <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">Year Admitted</td><td id="spYear"></td></tr>
+                        <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">Year of Graduation</td><td id="spGrad"></td></tr>
                         <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">Admitted As</td><td id="spAdmitted"></td></tr>
                         <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">Program Status</td><td id="spProgram"></td></tr>
                         <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">High School</td><td id="spHS"></td></tr>
@@ -492,6 +493,7 @@ function openStudentProfile(s) {
     document.getElementById('spDob').textContent        = s.date_of_birth || '—';
     document.getElementById('spAddress').textContent    = s.address || '—';
     document.getElementById('spYear').textContent       = s.year_admitted || '—';
+    document.getElementById('spGrad').textContent       = s.date_of_graduation || '—';
     document.getElementById('spAdmitted').textContent   = s.admitted_as || '—';
     document.getElementById('spProgram').textContent    = s.program_status || '—';
     document.getElementById('spHS').textContent         = s.high_school ? (s.high_school + (s.hs_year_grad ? ' (' + s.hs_year_grad + ')' : '')) : '—';

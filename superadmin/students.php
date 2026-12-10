@@ -398,6 +398,7 @@ $current_page = 'students';
                         <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555; width:180px;">Date of Birth</td><td id="spDob"></td></tr>
                         <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">Address</td><td id="spAddress"></td></tr>
                         <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">Year Admitted</td><td id="spYear"></td></tr>
+                        <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">Year of Graduation</td><td id="spGrad"></td></tr>
                         <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">Admitted As</td><td id="spAdmitted"></td></tr>
                         <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">Program Status</td><td id="spProgram"></td></tr>
                         <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">High School</td><td id="spHS"></td></tr>
@@ -488,6 +489,20 @@ function openStudentProfile(s) {
     document.getElementById('spStatusBadge').innerHTML = '<span class="badge bg-' + (vsMap[s.verification_status] || 'secondary') + '">' + (s.verification_status || '') + '</span>';
     document.getElementById('spName').textContent       = (s.last_name + ', ' + s.first_name + (s.middle_name && s.middle_name.toUpperCase() !== 'N/A' ? ' ' + s.middle_name : '')).toUpperCase();
     document.getElementById('spStudentNum').textContent = s.student_number || 'N/A';
+    document.getElementById('spCourse').textContent     = s.course || '—';
+    document.getElementById('spEmail').textContent      = s.email || '—';
+    document.getElementById('spMobile').textContent     = s.mobile_number || '—';
+    document.getElementById('spDob').textContent        = s.date_of_birth || '—';
+    document.getElementById('spAddress').textContent    = s.address || '—';
+    document.getElementById('spYear').textContent       = s.year_admitted || '—';
+    document.getElementById('spGrad').textContent       = s.date_of_graduation || '—';
+    document.getElementById('spAdmitted').textContent   = s.admitted_as || '—';
+    document.getElementById('spProgram').textContent    = s.program_status || '—';
+    document.getElementById('spHS').textContent         = s.high_school ? (s.high_school + (s.hs_year_grad ? ' (' + s.hs_year_grad + ')' : '')) : '—';
+    document.getElementById('spElem').textContent       = s.elementary ? (s.elementary + (s.elem_year_grad ? ' (' + s.elem_year_grad + ')' : '')) : '—';
+    document.getElementById('spReg').textContent        = s.created_at ? s.created_at.substring(0, 10) : '—';
+    new bootstrap.Modal(document.getElementById('studentProfileModal')).show();
+}
     document.getElementById('spCourse').textContent     = s.course || 'â€”';
     document.getElementById('spEmail').textContent      = s.email || 'â€”';
     document.getElementById('spMobile').textContent     = s.mobile_number || 'â€”';

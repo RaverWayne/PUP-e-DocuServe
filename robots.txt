@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Allow: /catalog.php
+
+# Keep all auth, admin, and student portals out of search indexes
+Disallow: /auth/
+Disallow: /admin/
+Disallow: /superadmin/
+Disallow: /student/
+Disallow: /includes/
+Disallow: /config/
+Disallow: /database/
+Disallow: /vendor/
+Disallow: /assets/uploads/
+
+Sitemap: https://edocuserve.up.railway.app/sitemap.xml

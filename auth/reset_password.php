@@ -17,7 +17,7 @@ if (!empty($token)) {
         SELECT id, first_name, last_name, email
         FROM users
         WHERE reset_token = ?
-          AND reset_token_expires > UTC_TIMESTAMP()
+          AND reset_token_expires > NOW()
         LIMIT 1
     ");
     $stmt->execute([$token]);

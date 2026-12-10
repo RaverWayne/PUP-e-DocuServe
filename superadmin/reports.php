@@ -236,7 +236,7 @@ $current_page = 'reports';
                             </button>
                         </div>
                         <div class="col-md-4 text-muted" style="font-size:12px;">
-                            Showing data from <strong><?= date('M d, Y', strtotime($date_from)) ?></strong> to <strong><?= date('M d, Y', strtotime($date_to)) ?></strong>
+                            Showing data from <strong><?= date('m/d/Y', strtotime($date_from)) ?></strong> to <strong><?= date('m/d/Y', strtotime($date_to)) ?></strong>
                         </div>
                     </div>
                 </form>
@@ -337,7 +337,7 @@ $current_page = 'reports';
                                 <td><?= htmlspecialchars($req['course'] ?? 'N/A') ?></td>
                                 <td><?= htmlspecialchars($req['year_admitted'] ?? 'N/A') ?></td>
                                 <td><?= htmlspecialchars($req['purpose']) ?></td>
-                                <td><?= date('M d, Y', strtotime($req['date_only'])) ?></td>
+                                <td><?= date('m/d/Y', strtotime($req['date_only'])) ?></td>
                                 <td><?= date('g:i A', strtotime($req['time_filed'])) ?></td>
                                 <td>
                                     <?php

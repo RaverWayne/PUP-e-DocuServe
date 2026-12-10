@@ -1,6 +1,7 @@
 {
     "require": {
         "phpoffice/phpspreadsheet": "^5.10",
-        "cloudinary/cloudinary_php": "^2"
+        "cloudinary/cloudinary_php": "^2",
+        "dompdf/dompdf": "^3.1"
     }
 }

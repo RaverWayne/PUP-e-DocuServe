@@ -2,6 +2,7 @@
 session_start();
 require_once '../config/db.php';
 require_once "../includes/session_timeout.php";
+require_once 'csrf.php';
 
 if (!isset($_SESSION['admin_id']) || $_SESSION['admin_role'] !== 'superadmin') {
     header("Location: ../auth/login.php");
@@ -115,6 +116,7 @@ function fitImageBox($imagePath, $maxWidth, $maxHeight) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify();
     handleTemplateUpload($pdo, 'pdf_header_template', 'pdf_header_image', 'pdf_header', $admin_name, $success, $error);
     handleTemplateUpload($pdo, 'pdf_footer_template', 'pdf_footer_image', 'pdf_footer', $admin_name, $success, $error);
 }
@@ -239,8 +241,8 @@ if (isset($_GET['export']) && $_GET['format'] === 'pdf') {
     $usableWidth = $pdf->getPageWidth() - 30; // 15mm margin each side
     $pdf->usableWidth = $usableWidth;
     $pdf->reportTitle = ucfirst($type) . ' Report';
-    $pdf->reportDateRange = 'Date Range: ' . date('M d, Y', strtotime($date_from)) . ' - ' . date('M d, Y', strtotime($date_to));
-    $pdf->reportGeneratedOn = 'Generated on: ' . date('F d, Y g:i A');
+    $pdf->reportDateRange = 'Date Range: ' . date('m/d/Y', strtotime($date_from)) . ' - ' . date('m/d/Y', strtotime($date_to));
+    $pdf->reportGeneratedOn = 'Generated on: ' . date('m/d/Y h:i A');
 
     // Margins (top margin = header height, see Header() above)
     $pdf->SetHeaderMargin(5);
@@ -287,7 +289,7 @@ if (isset($_GET['export']) && $_GET['format'] === 'pdf') {
                    u.course,
                    GROUP_CONCAT(d.document_name SEPARATOR ', ') as documents,
                    r.purpose, r.payment_status, r.request_status,
-                   DATE_FORMAT(r.date_filed, '%b %d, %Y %h:%i %p') as date_time_filed
+                   DATE_FORMAT(r.date_filed, '%m/%d/%Y %h:%i %p') as date_time_filed
             FROM requests r
             LEFT JOIN users u ON r.user_id = u.id
             LEFT JOIN request_items ri ON r.id = ri.request_id
@@ -330,7 +332,8 @@ if (isset($_GET['export']) && $_GET['format'] === 'pdf') {
         $rows = $pdo->query("
             SELECT student_number, CONCAT(last_name,', ',first_name,' ',middle_name) as name,
                    email, mobile_number, course, program_status, year_admitted,
-                   DATE_FORMAT(created_at, '%b %d, %Y %h:%i %p') as registered_date
+                   date_of_graduation,
+                   DATE_FORMAT(created_at, '%m/%d/%Y %h:%i %p') as registered_date
             FROM users ORDER BY last_name
         ");
         $data = $rows->fetchAll();
@@ -338,24 +341,26 @@ if (isset($_GET['export']) && $_GET['format'] === 'pdf') {
         $html = '<table border="1" cellpadding="' . $tableCellPad . '" cellspacing="0" style="font-size:' . $tableFontSize . 'px; width:100%;">
                   <thead><tr style="background-color:#6D1A1A; color:#ffffff; font-weight:bold;">
                     <th width="12%" style="width:12%;">Student #</th>
-                    <th width="18%" style="width:18%;">Name</th>
-                    <th width="18%" style="width:18%;">Email</th>
-                    <th width="10%" style="width:10%;">Mobile</th>
-                    <th width="12%" style="width:12%;">Course</th>
-                    <th width="10%" style="width:10%;">Status</th>
-                    <th width="8%"  style="width:8%;">Year</th>
-                    <th width="12%" style="width:12%;">Registered</th>
+                    <th width="16%" style="width:16%;">Name</th>
+                    <th width="16%" style="width:16%;">Email</th>
+                    <th width="9%"  style="width:9%;">Mobile</th>
+                    <th width="11%" style="width:11%;">Course</th>
+                    <th width="8%"  style="width:8%;">Status</th>
+                    <th width="6%"  style="width:6%;">Admitted</th>
+                    <th width="6%"  style="width:6%;">Graduated</th>
+                    <th width="10%" style="width:10%;">Registered</th>
                   </tr></thead><tbody>';
         foreach ($data as $row) {
             $html .= '<tr>';
             $html .= '<td width="12%" style="word-wrap:break-word;">' . htmlspecialchars($row['student_number'] ?? 'N/A') . '</td>';
-            $html .= '<td width="18%" style="word-wrap:break-word;">' . htmlspecialchars($row['name'] ?? 'N/A') . '</td>';
-            $html .= '<td width="18%" style="word-wrap:break-word;">' . htmlspecialchars($row['email'] ?? 'N/A') . '</td>';
-            $html .= '<td width="10%">'                                . htmlspecialchars($row['mobile_number'] ?? 'N/A') . '</td>';
-            $html .= '<td width="12%" style="word-wrap:break-word;">' . htmlspecialchars($row['course'] ?? 'N/A') . '</td>';
-            $html .= '<td width="10%">'                                . htmlspecialchars($row['program_status'] ?? 'N/A') . '</td>';
-            $html .= '<td width="8%">'                                 . htmlspecialchars($row['year_admitted'] ?? 'N/A') . '</td>';
-            $html .= '<td width="12%">'                                . htmlspecialchars($row['registered_date'] ?? 'N/A') . '</td>';
+            $html .= '<td width="16%" style="word-wrap:break-word;">' . htmlspecialchars($row['name'] ?? 'N/A') . '</td>';
+            $html .= '<td width="16%" style="word-wrap:break-word;">' . htmlspecialchars($row['email'] ?? 'N/A') . '</td>';
+            $html .= '<td width="9%">'                                 . htmlspecialchars($row['mobile_number'] ?? 'N/A') . '</td>';
+            $html .= '<td width="11%" style="word-wrap:break-word;">' . htmlspecialchars($row['course'] ?? 'N/A') . '</td>';
+            $html .= '<td width="8%">'                                 . htmlspecialchars($row['program_status'] ?? 'N/A') . '</td>';
+            $html .= '<td width="6%">'                                 . htmlspecialchars($row['year_admitted'] ?? 'N/A') . '</td>';
+            $html .= '<td width="6%">'                                 . htmlspecialchars($row['date_of_graduation'] ?? '—') . '</td>';
+            $html .= '<td width="10%">'                                . htmlspecialchars($row['registered_date'] ?? 'N/A') . '</td>';
             $html .= '</tr>';
         }
         $html .= '</tbody></table>';
@@ -428,7 +433,7 @@ if (isset($_GET['export']) && $_GET['format'] === 'excel') {
     }
 
     if ($type === 'students') {
-        $headers = ['Student Number','Last Name','First Name','Middle Name','Email','Mobile','Course','Program Status','Year Admitted','Date Registered'];
+        $headers = ['Student Number','Last Name','First Name','Middle Name','Email','Mobile','Course','Program Status','Year Admitted','Year of Graduation','Date Registered'];
         foreach ($headers as $i => $h) {
             $sheet->setCellValue(chr(65 + $i) . '1', $h);
         }
@@ -438,7 +443,7 @@ if (isset($_GET['export']) && $_GET['format'] === 'excel') {
             'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER, 'wrapText' => true],
         ]);
 
-        $rows = $pdo->query("SELECT student_number, last_name, first_name, middle_name, email, mobile_number, course, program_status, year_admitted, created_at FROM users ORDER BY last_name");
+        $rows = $pdo->query("SELECT student_number, last_name, first_name, middle_name, email, mobile_number, course, program_status, year_admitted, date_of_graduation, created_at FROM users ORDER BY last_name");
         $rowNum = 2;
         foreach ($rows->fetchAll() as $row) {
             $sheet->fromArray(array_values($row), null, 'A' . $rowNum);
@@ -465,49 +470,6 @@ if (isset($_GET['export']) && $_GET['format'] === 'excel') {
 
     $pdo->prepare("INSERT INTO system_logs (action, performed_by, performed_by_id, performed_by_role) VALUES (?, ?, ?, ?)")
         ->execute(["Exported $type data (Excel)", $admin_name, $_SESSION['admin_id'], $_SESSION['admin_role']]);
-    exit();
-}
-
-if (isset($_GET['export']) && $_GET['format'] === 'csv') {
-    $type      = $_GET['export'];
-    $date_from = $_GET['date_from'] ?? '2000-01-01';
-    $date_to   = $_GET['date_to']   ?? date('Y-m-d');
-
-    header('Content-Type: text/csv');
-    header('Content-Disposition: attachment; filename="' . $type . '_' . date('YmdHis') . '.csv"');
-    $out = fopen('php://output', 'w');
-
-    if ($type === 'requests') {
-        fputcsv($out, ['Control Number','Student Name','Course','Documents','Purpose','Payment Status','Request Status','Date Filed','Time Filed','Tentative Release']);
-        $rows = $pdo->prepare("
-            SELECT r.control_number, CONCAT(u.last_name,', ',u.first_name) as name,
-                   u.course,
-                   GROUP_CONCAT(d.document_name SEPARATOR '; ') as documents,
-                   r.purpose, r.payment_status, r.request_status,
-                   DATE(r.date_filed) as date_filed, TIME(r.date_filed) as time_filed,
-                   r.tentative_release_date
-            FROM requests r
-            LEFT JOIN users u ON r.user_id = u.id
-            LEFT JOIN request_items ri ON r.id = ri.request_id
-            LEFT JOIN documents d ON ri.document_id = d.id
-            WHERE DATE(r.date_filed) BETWEEN ? AND ?
-            GROUP BY r.id
-            ORDER BY r.date_filed DESC
-        ");
-        $rows->execute([$date_from, $date_to]);
-        foreach ($rows->fetchAll() as $row) fputcsv($out, $row);
-    }
-
-    if ($type === 'students') {
-        fputcsv($out, ['Student Number','Last Name','First Name','Middle Name','Email','Mobile','Course','Program Status','Year Admitted','Date Registered']);
-        $rows = $pdo->query("SELECT student_number, last_name, first_name, middle_name, email, mobile_number, course, program_status, year_admitted, created_at FROM users ORDER BY last_name");
-        foreach ($rows->fetchAll() as $row) fputcsv($out, $row);
-    }
-
-    fclose($out);
-
-    $pdo->prepare("INSERT INTO system_logs (action, performed_by, performed_by_id, performed_by_role) VALUES (?, ?, ?, ?)")
-        ->execute(["Exported $type data (CSV)", $admin_name, $_SESSION['admin_id'], $_SESSION['admin_role']]);
     exit();
 }
 
@@ -582,6 +544,7 @@ $current_page = 'export';
             <div class="section-header"><i class="fas fa-file-pdf me-2" style="color:#6D1A1A;"></i>PDF / Excel Export Template</div>
             <div class="section-body">  
                 <form method="POST" enctype="multipart/form-data">
+                    <?= csrf_field() ?>
 
                     <label class="form-label">Header (Letterhead) <span style="font-weight:400; color:#888;">(top of exported PDF reports)</span></label>
                     <div style="margin-bottom:10px; font-size:12px; color:#888;">
@@ -693,7 +656,7 @@ $current_page = 'export';
                 </div>
 
                 <div class="mb-3">
-                    <label style="font-size:12px; font-weight:600; color:#555; display:block; margin-bottom:6px;">PDF Page Orientation <span style="font-weight:400; color:#999;">(CSV is unaffected)</span></label>
+                    <label style="font-size:12px; font-weight:600; color:#555; display:block; margin-bottom:6px;">PDF Page Orientation</label>
                     <div class="btn-group" role="group">
                         <input type="radio" class="btn-check" name="pdf_orientation" id="orientLandscape" value="L" checked>
                         <label class="btn btn-outline-secondary btn-sm" for="orientLandscape" style="font-size:12px;"><i class="fas fa-file me-1" style="transform:rotate(90deg); display:inline-block;"></i> Landscape (recommended — wide tables)</label>
@@ -704,7 +667,7 @@ $current_page = 'export';
                 </div>
 
                 <div class="mb-4">
-                    <label style="font-size:12px; font-weight:600; color:#555; display:block; margin-bottom:6px;">PDF Paper Size <span style="font-weight:400; color:#999;">(CSV is unaffected)</span></label>
+                    <label style="font-size:12px; font-weight:600; color:#555; display:block; margin-bottom:6px;">PDF Paper Size</label>
                     <div class="btn-group" role="group">
                         <input type="radio" class="btn-check" name="pdf_paper_size" id="paperShort" value="LETTER" checked>
                         <label class="btn btn-outline-secondary btn-sm" for="paperShort" style="font-size:12px;"><i class="fas fa-file me-1"></i> Short (Letter, 8.5×11in)</label>

@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($user) {
             $token   = bin2hex(random_bytes(32));           // 64-char hex
-            $expires = gmdate('Y-m-d H:i:s', time() + 3600); // 1 hour (UTC)
+            $expires = date('Y-m-d H:i:s', time() + 3600); // 1 hour
 
             $pdo->prepare("UPDATE users SET reset_token = ?, reset_token_expires = ? WHERE id = ?")
                 ->execute([$token, $expires, $user['id']]);

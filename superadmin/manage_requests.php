@@ -5,6 +5,7 @@ require_once "../includes/session_timeout.php";
 require_once '../includes/release_date.php';
 require_once '../includes/mailer.php';
 require_once '../includes/slip_url.php';
+require_once '../includes/purge_stale_requests.php';
 require_once 'csrf.php';
 
 if (!isset($_SESSION['admin_id']) || $_SESSION['admin_role'] !== 'superadmin') {
@@ -16,13 +17,36 @@ $admin_name = $_SESSION['admin_name'];
 $success = '';
 $error   = '';
 
+// Load system settings (needed for feedback_mode check)
+$settings = [];
+foreach ($pdo->query("SELECT setting_key, setting_value FROM system_settings WHERE setting_key = 'feedback_mode'")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+    $settings[$r['setting_key']] = $r['setting_value'];
+}
+
+// Handle "Request Feedback" action (Manual feedback mode)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'request_feedback') {
+    csrf_verify();
+    $rf_id = intval($_POST['request_id'] ?? 0);
+    if ($rf_id > 0) {
+        $pdo->prepare("UPDATE requests SET feedback_requested = 1 WHERE id = ?")->execute([$rf_id]);
+        $success = "Feedback prompt activated for this request.";
+    }
+}
+
 // Consume flash error from redirect (Decision Matrix validation)
 if (!empty($_SESSION['flash_error'])) {
     $error = $_SESSION['flash_error'];
     unset($_SESSION['flash_error']);
 }
 
+// 90-day noncompliance purge — runs at most once per day
+$purged = purgeStaleRequests($pdo, $admin_name);
+if ($purged > 0) {
+    $success = $purged . ' stale request' . ($purged > 1 ? 's' : '') . ' auto-deleted (90-day noncompliance policy).';
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify();
     $request_id           = intval($_POST['request_id'] ?? 0);
     $request_status       = $_POST['request_status'] ?? '';
     $payment_status       = $_POST['payment_status'] ?? '';
@@ -116,8 +140,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $success = "Request updated successfully.";
 }
 
-$filter = $_GET['filter'] ?? 'All';
-$search = trim($_GET['search'] ?? '');
+$payment_filter = $_GET['payment_filter'] ?? 'All';
+$status_filter  = $_GET['status_filter']  ?? 'All';
+$search    = trim($_GET['search'] ?? '');
 $sort      = trim($_GET['sort'] ?? 'newest');
 $date_from = trim($_GET['date_from'] ?? '');
 $date_to   = trim($_GET['date_to'] ?? '');
@@ -125,14 +150,14 @@ $date_to   = trim($_GET['date_to'] ?? '');
 $where  = [];
 $params = [];
 
-if ($filter !== 'All') {
-    if ($filter === 'Awaiting Verification') {
-        $where[]  = "r.payment_status = ?";
-        $params[] = 'Payment Submitted';
-    } else {
-        $where[]  = "r.request_status = ?";
-        $params[] = $filter;
-    }
+if ($payment_filter !== 'All') {
+    $where[]  = "r.payment_status = ?";
+    $params[] = $payment_filter;
+}
+
+if ($status_filter !== 'All') {
+    $where[]  = "r.request_status = ?";
+    $params[] = $status_filter;
 }
 
 if (!empty($search)) {
@@ -180,7 +205,7 @@ if (isset($_GET['id'])) {
     $manage_items = $stmt->fetchAll();
 }
 
-$filters = ['All', 'Submitted', 'Being Processed', 'Ready for Pickup', 'Claimed', 'Cancelled', 'Awaiting Verification'];
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -217,13 +242,13 @@ $filters = ['All', 'Submitted', 'Being Processed', 'Ready for Pickup', 'Claimed'
         .page-content { padding: 24px; flex: 1; }
 
         .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
-        .filter-btn { background: #f0f0f0; border: 1px solid #ccc; color: #555; padding: 6px 14px; border-radius: 4px; font-size: 12px; cursor: pointer; text-decoration: none; transition: all 0.2s; }
-        .filter-btn:hover, .filter-btn.active { background: var(--sa-color); color: white; border-color: var(--sa-color); }
-
-        .search-box { margin-left: auto; display: flex; gap: 6px; }
-        .search-box input { font-size: 13px; padding: 5px 10px; border: 1px solid #ccc; border-radius: 4px; width: 220px; }
-        .search-box input:focus { outline: none; border-color: var(--sa-color); }
-        .search-box button { background: var(--sa-color); color: white; border: none; padding: 5px 12px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+        .filter-select { font-size: 12px; padding: 5px 8px; border: 1px solid #ccc; border-radius: 4px; height: 31px; background: white; color: #555; cursor: pointer; }
+        .filter-select:focus { outline: none; border-color: var(--sa-color); }
+        .filter-select.active { border-color: var(--sa-color); color: #333; font-weight: 600; }
+        .filter-search { font-size: 12px; padding: 5px 10px; border: 1px solid #ccc; border-radius: 4px; width: 200px; height: 31px; }
+        .filter-search:focus { outline: none; border-color: var(--sa-color); }
+        .filter-btn-submit { background: var(--sa-color); color: white; border: none; padding: 5px 12px; border-radius: 4px; cursor: pointer; font-size: 13px; height: 31px; }
+        .filter-btn-submit:hover { background: #283593; }
 
         .section-card { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px; }
         .section-header { background: #f5f5f5; padding: 12px 18px; font-weight: 700; font-size: 13px; color: #333; border-bottom: 1px solid #eee; }
@@ -283,29 +308,32 @@ $filters = ['All', 'Submitted', 'Being Processed', 'Ready for Pickup', 'Claimed'
         <form method="GET" action="">
             <div class="filter-bar">
                 <?php
-                $extraParams = http_build_query(array_filter([
-                    'search'    => $search,
-                    'sort'      => $sort !== 'newest' ? $sort : '',
-                    'date_from' => $date_from,
-                    'date_to'   => $date_to,
-                ], fn($v) => $v !== ''));
+                $payActive    = $payment_filter !== 'All';
+                $statusActive = $status_filter  !== 'All';
                 ?>
-                <?php foreach ($filters as $f): ?>
-                    <a href="?filter=<?= urlencode($f) ?><?= $extraParams ? '&' . $extraParams : '' ?>"
-                       class="filter-btn <?= $filter === $f ? 'active' : '' ?>"><?= $f ?></a>
-                <?php endforeach; ?>
-                <div class="search-box">
-                    <select name="sort" style="font-size:12px; padding:5px 8px; border:1px solid #ccc; border-radius:4px; height:31px;">
-                        <option value="newest" <?= $sort === 'newest' ? 'selected' : '' ?>>Newest First</option>
-                        <option value="oldest" <?= $sort === 'oldest' ? 'selected' : '' ?>>Oldest First</option>
-                    </select>
-                    <input type="date" name="date_from" value="<?= htmlspecialchars($date_from) ?>" title="From date" style="font-size:12px; padding:5px 8px; border:1px solid #ccc; border-radius:4px;">
-                    <input type="date" name="date_to"   value="<?= htmlspecialchars($date_to) ?>"   title="To date"   style="font-size:12px; padding:5px 8px; border:1px solid #ccc; border-radius:4px;">
-                    <input type="text" name="search" placeholder="Search name or control no." value="<?= htmlspecialchars($search) ?>">
-                    <input type="hidden" name="filter" value="<?= htmlspecialchars($filter) ?>">
-                    <button type="submit"><i class="fas fa-search"></i></button>
-                    <a href="manage_requests.php" style="font-size:12px; color:#888; text-decoration:none; padding:5px 8px; white-space:nowrap;"><i class="fas fa-times me-1"></i>Clear</a>
-                </div>
+                <select name="payment_filter" class="filter-select <?= $payActive ? 'active' : '' ?>" onchange="this.form.submit()">
+                    <option value="All"<?= $payment_filter === 'All' ? ' selected' : '' ?>>All Payment Statuses</option>
+                    <option value="Awaiting Payment"<?= $payment_filter === 'Awaiting Payment' ? ' selected' : '' ?>>Awaiting Payment</option>
+                    <option value="Payment Submitted"<?= $payment_filter === 'Payment Submitted' ? ' selected' : '' ?>>Payment Submitted</option>
+                    <option value="Payment Verified"<?= $payment_filter === 'Payment Verified' ? ' selected' : '' ?>>Payment Verified</option>
+                </select>
+                <select name="status_filter" class="filter-select <?= $statusActive ? 'active' : '' ?>" onchange="this.form.submit()">
+                    <option value="All"<?= $status_filter === 'All' ? ' selected' : '' ?>>All Request Statuses</option>
+                    <option value="Submitted"<?= $status_filter === 'Submitted' ? ' selected' : '' ?>>Submitted</option>
+                    <option value="Being Processed"<?= $status_filter === 'Being Processed' ? ' selected' : '' ?>>Being Processed</option>
+                    <option value="Ready for Pickup"<?= $status_filter === 'Ready for Pickup' ? ' selected' : '' ?>>Ready for Pickup</option>
+                    <option value="Claimed"<?= $status_filter === 'Claimed' ? ' selected' : '' ?>>Claimed</option>
+                    <option value="Cancelled"<?= $status_filter === 'Cancelled' ? ' selected' : '' ?>>Cancelled</option>
+                </select>
+                <select name="sort" class="filter-select">
+                    <option value="newest" <?= $sort === 'newest' ? 'selected' : '' ?>>Newest First</option>
+                    <option value="oldest" <?= $sort === 'oldest' ? 'selected' : '' ?>>Oldest First</option>
+                </select>
+                <input type="date" name="date_from" value="<?= htmlspecialchars($date_from) ?>" title="From date" class="filter-select">
+                <input type="date" name="date_to"   value="<?= htmlspecialchars($date_to) ?>"   title="To date"   class="filter-select">
+                <input type="text" name="search" placeholder="Search name or control no." value="<?= htmlspecialchars($search) ?>" class="filter-search">
+                <button type="submit" class="filter-btn-submit"><i class="fas fa-search"></i></button>
+                <a href="manage_requests.php" style="font-size:12px; color:#888; text-decoration:none; padding:5px 8px; white-space:nowrap;"><i class="fas fa-times me-1"></i>Clear</a>
             </div>
         </form>
 
@@ -316,18 +344,19 @@ $filters = ['All', 'Submitted', 'Being Processed', 'Ready for Pickup', 'Claimed'
                 <span style="font-weight:400; font-size:12px; color:#888; margin-left:8px;">(<?= count($requests) ?> records)</span>
             </div>
             <div style="overflow-x:auto;">
-                <table class="data-table">
+                <table class="data-table" role="table" aria-label="Document requests list">
+
                     <thead>
                         <tr>
-                            <th>Control Number</th>
-                            <th>Student</th>
-                            <th>Documents</th>
-                            <th>Purpose</th>
-                            <th>Payment</th>
-                            <th>Status</th>
-                            <th>Date Filed</th>
-                            <th style="text-align:center;">SLA</th>
-                            <th style="text-align:center;">Action</th>
+                            <th scope="col">Control Number</th>
+                            <th scope="col">Student</th>
+                            <th scope="col">Documents</th>
+                            <th scope="col">Purpose</th>
+                            <th scope="col">Payment</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Date Filed</th>
+                            <th scope="col" style="text-align:center;">SLA</th>
+                            <th scope="col" style="text-align:center;">Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -349,17 +378,27 @@ $filters = ['All', 'Submitted', 'Being Processed', 'Ready for Pickup', 'Claimed'
                             <td><?= htmlspecialchars($r['purpose']) ?></td>
                             <td>
                                 <?php
-                                $pmap = ['Awaiting Payment' => ['danger','✗ Unpaid'], 'Payment Submitted' => ['warning text-dark','⏳ Submitted'], 'Payment Verified' => ['success','✔ Verified']];
+                                $pmap = ['Awaiting Payment' => ['danger','✗ Unpaid'], 'Payment Submitted' => ['__amber','<i class="fas fa-clock me-1"></i>Submitted'], 'Payment Verified' => ['success','✔ Verified']];
                                 $pb = $pmap[$r['payment_status']] ?? ['secondary', $r['payment_status']];
+                                if ($pb[0] === '__amber') {
+                                    echo '<span class="badge" style="background:#e67e22;color:#fff;">' . $pb[1] . '</span>';
+                                } else {
+                                    echo '<span class="badge bg-' . $pb[0] . '">' . htmlspecialchars($pb[1]) . '</span>';
+                                }
                                 ?>
-                                <span class="badge bg-<?= $pb[0] ?>"><?= $pb[1] ?></span>
                             </td>
                             <td>
                                 <?php
-                                $smap = ['Submitted'=>'secondary','Being Processed'=>'primary','Ready for Pickup'=>'success','Claimed'=>'dark','Cancelled'=>'danger'];
-                                $sc = $smap[$r['request_status']] ?? 'secondary';
+                                $smap = ['Being Processed'=>'primary','Ready for Pickup'=>'success','Claimed'=>'dark','Cancelled'=>'danger'];
+                                $sc = $smap[$r['request_status']] ?? null;
                                 ?>
-                                <span class="badge bg-<?= $sc ?>"><?= $r['request_status'] ?></span>
+                                <?php if ($r['request_status'] === 'Submitted'): ?>
+                                    <span class="badge" style="background:#555;color:#fff;">Submitted</span>
+                                <?php elseif ($sc): ?>
+                                    <span class="badge bg-<?= $sc ?>"><?= $r['request_status'] ?></span>
+                                <?php else: ?>
+                                    <span class="badge bg-secondary"><?= htmlspecialchars($r['request_status']) ?></span>
+                                <?php endif; ?>
                             </td>
                             <td><?= date('m/d/Y', strtotime($r['date_filed'])) ?></td>
                             <td style="text-align:center; min-width:115px;">
@@ -399,8 +438,9 @@ $filters = ['All', 'Submitted', 'Being Processed', 'Ready for Pickup', 'Claimed'
                             </td>
                             <td style="text-align:center;">
                                 <button class="btn-sm-action btn-manage"
+                                    aria-label="Manage request <?= htmlspecialchars($r['control_number']) ?>"
                                     onclick="openManage(<?= htmlspecialchars(json_encode($r)) ?>, <?= htmlspecialchars(json_encode([])) ?>)">
-                                    <i class="fas fa-edit"></i> Manage
+                                    <i class="fas fa-edit" aria-hidden="true"></i> Manage
                                 </button>
                             </td>
                         </tr>
@@ -426,6 +466,7 @@ $filters = ['All', 'Submitted', 'Being Processed', 'Ready for Pickup', 'Claimed'
             </div>
             <form method="POST" action="">
                 <div class="modal-body" style="font-size:13px;">
+                    <?= csrf_field() ?>
                     <input type="hidden" name="request_id" id="mgmt_id">
 
                     <div class="mb-3 p-3" style="background:#fafafa; border-radius:6px; border:1px solid #eee;">
@@ -440,6 +481,8 @@ $filters = ['All', 'Submitted', 'Being Processed', 'Ready for Pickup', 'Claimed'
                                 <div class="detail-row"><div class="detail-label">Mobile:</div><div id="mgmt_mobile"></div></div>
                                 <div class="detail-row"><div class="detail-label">Course:</div><div id="mgmt_course"></div></div>
                                 <div class="detail-row"><div class="detail-label">Purpose:</div><div id="mgmt_purpose"></div></div>
+                                <div class="detail-row"><div class="detail-label">Academic Year:</div><div id="mgmt_ay"></div></div>
+                                <div class="detail-row"><div class="detail-label">Term:</div><div id="mgmt_term"></div></div>
                             </div>
                         </div>
                     </div>
@@ -515,6 +558,10 @@ $filters = ['All', 'Submitted', 'Being Processed', 'Ready for Pickup', 'Claimed'
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" id="btnRequestFeedback" class="btn btn-sm"
+                        style="display:none; background:#f39c12; color:white; border:none;">
+                        <i class="fas fa-star me-1"></i> Request Feedback
+                    </button>
                     <button type="submit" class="btn btn-sm" style="background:var(--pup-red); color:white;">
                         <i class="fas fa-save me-1"></i> Save Changes
                     </button>
@@ -526,6 +573,13 @@ $filters = ['All', 'Submitted', 'Being Processed', 'Ready for Pickup', 'Claimed'
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+// Format YYYY-MM-DD (or datetime) to MM/DD/YYYY
+function fmtDate(s) {
+    if (!s) return '-';
+    const p = s.substring(0, 10).split('-');
+    return p.length === 3 ? p[1] + '/' + p[2] + '/' + p[0] : s;
+}
+
 function openManage(req) {
     document.getElementById('mgmt_id').value      = req.id;
     document.getElementById('mgmt_name').textContent   = req.last_name + ', ' + req.first_name;
@@ -534,21 +588,36 @@ function openManage(req) {
     document.getElementById('mgmt_mobile').textContent = req.mobile_number || 'N/A';
     document.getElementById('mgmt_course').textContent = req.course || 'N/A';
     document.getElementById('mgmt_purpose').textContent = req.purpose || 'N/A';
+    document.getElementById('mgmt_ay').textContent   = req.school_year ? 'A.Y. ' + req.school_year : '—';
+    document.getElementById('mgmt_term').textContent = req.term || '—';
     document.getElementById('mgmt_docs').textContent   = req.documents || 'N/A';
     document.getElementById('mgmt_total').value        = '₱ ' + parseFloat(req.total_amount).toFixed(2);
     document.getElementById('mgmt_notes').value        = req.admin_notes || '';
     document.getElementById('mgmt_requirements').value = req.custom_requirements || '';
     document.getElementById('mgmt_release').value = req.tentative_release_date || '';
 
-    const hint = req.tentative_release_date
-        ? new Date(req.tentative_release_date).toLocaleDateString('en-PH', {year:'numeric',month:'long',day:'numeric'})
-        : '—';
+    const hint = req.tentative_release_date ? fmtDate(req.tentative_release_date) : '—';
     document.getElementById('mgmt_release_hint').textContent = hint;
 
     document.getElementById('mgmt_payment').value = req.payment_status;
     document.getElementById('mgmt_status').value  = req.request_status;
 
     syncStatusConstraints();
+
+    // Show "Request Feedback" button for Claimed/Cancelled in Manual mode
+    const fbBtn = document.getElementById('btnRequestFeedback');
+    if (fbBtn) {
+        const isClosed = (req.request_status === 'Claimed' || req.request_status === 'Cancelled');
+        const isManual = <?= json_encode(($settings['feedback_mode'] ?? 'automatic') === 'manual') ?>;
+        fbBtn.style.display = (isClosed && isManual && !req.feedback_requested) ? 'inline-flex' : 'none';
+        fbBtn.onclick = function () {
+            if (!confirm('Send a feedback prompt to this student?')) return;
+            const f = document.createElement('form');
+            f.method = 'POST'; f.action = '';
+            f.innerHTML = '<?= csrf_field() ?><input type="hidden" name="action" value="request_feedback"><input type="hidden" name="request_id" value="' + req.id + '">';
+            document.body.appendChild(f); f.submit();
+        };
+    }
 
     // Payment method badge
     const pmBadge = document.getElementById('mgmt_pm_badge');

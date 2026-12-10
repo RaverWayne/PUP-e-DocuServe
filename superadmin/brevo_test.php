@@ -1,5 +1,5 @@
 <?php
-// Brevo API key test — called via AJAX from system_settings.php
+// Brevo API key test — called via AJAX from notification_settings.php
 session_start();
 header('Content-Type: application/json');
 
@@ -10,6 +10,14 @@ if (!isset($_SESSION['admin_id']) || $_SESSION['admin_role'] !== 'superadmin') {
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($_POST['action'] ?? '') !== 'test_brevo') {
     echo json_encode(['ok' => false, 'message' => 'Invalid request.']);
+    exit();
+}
+
+// CSRF verification
+$submitted = $_POST['csrf_token'] ?? '';
+if (empty($submitted) || !hash_equals($_SESSION['csrf_token'] ?? '', $submitted)) {
+    http_response_code(403);
+    echo json_encode(['ok' => false, 'message' => 'Security check failed. Please refresh the page and try again.']);
     exit();
 }
 

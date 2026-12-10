@@ -128,7 +128,7 @@ $current_page = 'notifications';
                             <?php if (!empty($settings['brevo_api_key'])): ?><div style="font-size:11px; color:#27ae60; margin-top:3px;"><i class="fas fa-check-circle me-1"></i>API key is saved.</div><?php endif; ?>
                         </div>
                         <div class="col-md-3" style="display:flex; align-items:flex-end;">
-                            <button type="button" id="btnTestBrevo" class="btn-save w-100" style="background:#3498db; padding:7px 12px;"><i class="fas fa-plug me-1"></i> Test</button>
+                            <button type="button" id="btnTestBrevo" class="btn-save w-100" style="background:#3498db; padding:7px 12px;" data-csrf="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>"><i class="fas fa-plug me-1"></i> Test</button>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">From Name</label>
@@ -185,9 +185,10 @@ document.getElementById('toggleBrevoKey')?.addEventListener('click', function ()
 });
 document.getElementById('btnTestBrevo')?.addEventListener('click', function () {
     const apiKey = document.querySelector('[name=brevo_api_key]').value.trim();
+    const csrfToken = this.dataset.csrf || '';
     const result = document.getElementById('brevoTestResult');
     this.disabled = true; this.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Testing…'; result.style.display = 'none';
-    fetch('brevo_test.php', { method: 'POST', body: new URLSearchParams({ action: 'test_brevo', api_key: apiKey }) })
+    fetch('brevo_test.php', { method: 'POST', body: new URLSearchParams({ action: 'test_brevo', api_key: apiKey, csrf_token: csrfToken }) })
         .then(r => r.json()).then(data => {
             result.style.display = 'block';
             result.innerHTML = data.ok ? '<div class="alert alert-success py-2" style="font-size:12px;"><i class="fas fa-check-circle me-1"></i>' + data.message + '</div>' : '<div class="alert alert-danger py-2" style="font-size:12px;"><i class="fas fa-times-circle me-1"></i>' + data.message + '</div>';

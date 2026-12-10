@@ -291,18 +291,17 @@ $recent = $pdo->query("
                                 : 'Unknown student';
                             $pmap = [
                                 'Awaiting Payment'  => ['danger', '✗ Unpaid'],
-                                'Payment Submitted' => ['warning text-dark', '⏳ Submitted'],
+                                'Payment Submitted' => ['__amber', '<i class="fas fa-clock me-1"></i>Submitted'],
                                 'Payment Verified'  => ['success', '✔ Verified'],
                             ];
                             $pb = $pmap[$r['payment_status']] ?? ['secondary', $r['payment_status']];
                             $smap = [
-                                'Submitted'        => 'secondary',
                                 'Being Processed'  => 'primary',
                                 'Ready for Pickup' => 'success',
                                 'Claimed'          => 'dark',
                                 'Cancelled'        => 'danger',
                             ];
-                            $sc = $smap[$r['request_status']] ?? 'secondary';
+                            $sc = $smap[$r['request_status']] ?? null;
                         ?>
                         <tr>
                             <td><strong><?= htmlspecialchars($r['control_number']) ?></strong></td>
@@ -312,13 +311,23 @@ $recent = $pdo->query("
                             </td>
                             <td><?= htmlspecialchars($r['purpose'] ?? '') ?></td>
                             <td>
-                                <span class="badge bg-<?= $pb[0] ?>"><?= htmlspecialchars($pb[1]) ?></span>
+                                <?php if ($pb[0] === '__amber'): ?>
+                                    <span class="badge" style="background:#e67e22;color:#fff;"><?= $pb[1] ?></span>
+                                <?php else: ?>
+                                    <span class="badge bg-<?= $pb[0] ?>"><?= htmlspecialchars($pb[1]) ?></span>
+                                <?php endif; ?>
                                 <?php if ($r['bank_slip_path'] === 'walkin'): ?>
                                     <span class="walkin-badge">Walk-in</span>
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <span class="badge bg-<?= $sc ?>"><?= htmlspecialchars($r['request_status']) ?></span>
+                                <?php if ($r['request_status'] === 'Submitted'): ?>
+                                    <span class="badge" style="background:#555;color:#fff;">Submitted</span>
+                                <?php elseif ($sc): ?>
+                                    <span class="badge bg-<?= $sc ?>"><?= htmlspecialchars($r['request_status']) ?></span>
+                                <?php else: ?>
+                                    <span class="badge bg-secondary"><?= htmlspecialchars($r['request_status']) ?></span>
+                                <?php endif; ?>
                             </td>
                             <td><?= date('m/d/Y', strtotime($r['date_filed'])) ?></td>
                             <td>

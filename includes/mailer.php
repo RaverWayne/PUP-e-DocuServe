@@ -173,7 +173,7 @@ function emailRequestStatusUpdate(
 
     $releaseLine = $releaseDate
         ? '<tr><td style="padding:6px 0;color:#555;font-weight:600;width:160px;">Tentative Release:</td>
-               <td style="padding:6px 0;color:#333;">' . date('F d, Y', strtotime($releaseDate)) . '</td></tr>'
+               <td style="padding:6px 0;color:#333;">' . date('m/d/Y', strtotime($releaseDate)) . '</td></tr>'
         : '';
 
     $notesBlock = !empty($adminNotes)
@@ -222,7 +222,7 @@ function emailRequestStatusUpdate(
 
       ' . ($newStatus === 'Ready for Pickup' ? '
       <div style="background:#d4edda;border:1px solid #c3e6cb;border-radius:6px;padding:14px 18px;margin:20px 0;color:#155724;">
-        <strong>&#x2705; Your document is ready for pickup!</strong><br>
+        <strong>&#x2714; Your document is ready for pickup!</strong><br>
         Please visit the Registrar\'s Office during office hours to claim your document.
         Bring a valid ID and your control number.
       </div>' : '') . '
@@ -231,6 +231,18 @@ function emailRequestStatusUpdate(
       <div style="background:#f8d7da;border:1px solid #f5c6cb;border-radius:6px;padding:14px 18px;margin:20px 0;color:#721c24;">
         <strong>&#x26A0; Your request has been cancelled.</strong><br>
         Please contact the Registrar\'s Office for more information.
+      </div>' : '') . '
+
+      ' . ($newStatus === 'Claimed' ? '
+      <div style="background:#e8f4fd;border:1px solid #bee5eb;border-radius:6px;padding:14px 18px;margin:20px 0;color:#0c5460;">
+        <strong>&#x2714; Your request is complete!</strong><br>
+        We\'d love to hear about your experience. Please take a moment to share your feedback — it helps us improve the service for everyone.
+        <div style="text-align:center;margin-top:14px;">
+          <a href="' . ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/edocuserve/auth/login.php?redirect=student%2Frequests.php"
+             style="background:#6D1A1A;color:#ffffff;text-decoration:none;padding:10px 28px;border-radius:5px;font-weight:600;font-size:13px;display:inline-block;">
+            Give Feedback
+          </a>
+        </div>
       </div>' : '') . '
 
       <p style="color:#888;font-size:12px;line-height:1.6;margin-top:24px;">
@@ -263,7 +275,7 @@ function emailAdminNewRequest(array $request, array $student): string
         <tr><td style="padding:6px 0;color:#555;font-weight:600;">Payment Method:</td>
             <td style="padding:6px 0;color:#333;">' . htmlspecialchars($request['payment_method'] ?? '') . '</td></tr>
         <tr><td style="padding:6px 0;color:#555;font-weight:600;">Date Filed:</td>
-            <td style="padding:6px 0;color:#333;">' . date('F d, Y h:i A', strtotime($request['date_filed'] ?? 'now')) . '</td></tr>
+            <td style="padding:6px 0;color:#333;">' . date('m/d/Y h:i A', strtotime($request['date_filed'] ?? 'now')) . '</td></tr>
       </table>
       <div style="text-align:center;margin:28px 0;">
         <a href="' . ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/edocuserve/auth/login.php" style="background:#1a237e;color:#ffffff;text-decoration:none;padding:12px 32px;border-radius:5px;font-weight:600;font-size:14px;display:inline-block;">Log In to Admin Panel</a>
@@ -305,7 +317,7 @@ function emailAdminNewRegistration(array $student): string
         <tr><td style="padding:6px 0;color:#555;font-weight:600;">Course:</td>
             <td style="padding:6px 0;color:#333;">' . htmlspecialchars($student['course'] ?? '') . '</td></tr>
         <tr><td style="padding:6px 0;color:#555;font-weight:600;">Date Registered:</td>
-            <td style="padding:6px 0;color:#333;">' . date('F d, Y h:i A', strtotime($student['date_registered'] ?? 'now')) . '</td></tr>
+            <td style="padding:6px 0;color:#333;">' . date('m/d/Y h:i A', strtotime($student['date_registered'] ?? 'now')) . '</td></tr>
       </table>
       <p style="color:#888;font-size:12px;line-height:1.6;">Please log in to the admin panel to review and approve or reject this registration.</p>';
     return emailWrap('New Student Registration — PUP e-DocuServe', $body);

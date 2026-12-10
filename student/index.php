@@ -287,6 +287,7 @@ if ($post_overflow) {
         <li class="nav-item"><a class="nav-link active" href="index.php"><i class="fas fa-user"></i> Profile</a></li>
         <li class="nav-item"><a class="nav-link" href="new_request.php"><i class="fas fa-plus-circle"></i> New Request</a></li>
         <li class="nav-item"><a class="nav-link" href="requests.php"><i class="fas fa-list"></i> Requests</a></li>
+        <li class="nav-item"><a class="nav-link" href="feedback.php"><i class="fas fa-star"></i> Feedback</a></li>
         <li class="nav-item"><a class="nav-link" href="account_settings.php"><i class="fas fa-cog"></i> Account Settings</a></li>
     </ul>
 </div>
@@ -302,7 +303,7 @@ if ($post_overflow) {
                 <strong style="font-size:13px; color:#333;"><?= htmlspecialchars($ann['title']) ?></strong>
             </div>
             <div style="font-size:13px; color:#555; line-height:1.6;"><?= nl2br(htmlspecialchars($ann['content'])) ?></div>
-            <div style="font-size:11px; color:#aaa; margin-top:6px;"><i class="fas fa-clock me-1"></i><?= date('F d, Y', strtotime($ann['created_at'])) ?></div>
+            <div style="font-size:11px; color:#aaa; margin-top:6px;"><i class="fas fa-clock me-1"></i><?= date('m/d/Y', strtotime($ann['created_at'])) ?></div>
         </div>
         <?php endforeach; ?>
     </div>
@@ -380,7 +381,7 @@ if ($post_overflow) {
                             <div class="info-value"><?= htmlspecialchars($user['program_status']) ?></div>
                         </div>
                         <div class="info-row">
-                            <div class="info-label">School Year Admitted:</div>
+                            <div class="info-label">Academic Year Admitted:</div>
                             <div class="info-value">
                                 <?= htmlspecialchars($user['year_admitted']) ?>
                                 <div class="sub-pair">
@@ -388,6 +389,10 @@ if ($post_overflow) {
                                     <span><?= htmlspecialchars($user['admitted_as']) ?></span>
                                 </div>
                             </div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Year of Graduation:</div>
+                            <div class="info-value"><?= htmlspecialchars($user['date_of_graduation'] ?? '—') ?></div>
                         </div>
                         <div class="info-row">
                             <div class="info-label">Course:</div>
@@ -464,11 +469,11 @@ if ($post_overflow) {
 
 <div class="footer-pup">
     © <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus |
-    <a href="#" data-bs-toggle="modal" data-bs-target="#termsModal">Terms of Use</a> |
-    <a href="#" data-bs-toggle="modal" data-bs-target="#privacyModal">Privacy Statement</a>
+    <a href="https://www.pup.edu.ph/terms/" target="_blank" rel="noopener noreferrer">Terms of Use</a> |
+    <a href="https://www.pup.edu.ph/privacy/" target="_blank" rel="noopener noreferrer">Privacy Statement</a>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<?php include '../includes/legal_modals.php'; ?>
+
 </body>
 </html>

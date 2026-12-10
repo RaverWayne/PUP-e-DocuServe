@@ -16,6 +16,16 @@ if (isset($_SESSION['admin_id'])) {
 $error = '';
 $timeout = isset($_GET['timeout']) && $_GET['timeout'] == 1;
 
+// Store safe redirect path — only allow relative paths within the app
+$redirect = '';
+if (!empty($_GET['redirect'])) {
+    $r = trim($_GET['redirect']);
+    // Allow only relative paths starting with student/ — no protocol, no host, no slashes at start
+    if (preg_match('#^student/[a-zA-Z0-9_\-\.]+\.php(\?[^\s<>"]*)?$#', $r)) {
+        $redirect = $r;
+    }
+}
+
 $max_attempts = 5;
 $lockout_minutes = 15;
 $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
@@ -107,7 +117,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['user_email']               = $user['email'];
                     $_SESSION['user_verification_status'] = $user['verification_status'];
                     $_SESSION['last_activity']            = time();
-                    header("Location: ../student/index.php");
+                    // Honour a safe redirect if one was provided
+                    if (!empty($redirect)) {
+                        header("Location: ../" . $redirect);
+                    } else {
+                        header("Location: ../student/index.php");
+                    }
                     exit();
                 }
             } else {
@@ -151,6 +166,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login | PUP e-DocuServe</title>
+    <meta name="robots" content="noindex, nofollow">
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -468,8 +484,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 <div class="terms-text">
                     By using this service, you understood and agree to the PUP Online Services
-                    <a href="#" data-bs-toggle="modal" data-bs-target="#termsModal" style="color:var(--pup-red);">Terms of Use</a> and
-                    <a href="#" data-bs-toggle="modal" data-bs-target="#privacyModal" style="color:var(--pup-red);">Privacy Statement</a>.
+                    <a href="https://www.pup.edu.ph/terms/" target="_blank" rel="noopener noreferrer" style="color:var(--pup-red);">Terms of Use</a> and
+                    <a href="https://www.pup.edu.ph/privacy/" target="_blank" rel="noopener noreferrer" style="color:var(--pup-red);">Privacy Statement</a>.
                 </div>
 
                 <div class="login-actions">
@@ -483,8 +499,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <div class="footer-pup">
     © <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus |
-    <a href="#" data-bs-toggle="modal" data-bs-target="#termsModal">Terms of Use</a> |
-    <a href="#" data-bs-toggle="modal" data-bs-target="#privacyModal">Privacy Statement</a>
+    <a href="https://www.pup.edu.ph/terms/" target="_blank" rel="noopener noreferrer">Terms of Use</a> |
+    <a href="https://www.pup.edu.ph/privacy/" target="_blank" rel="noopener noreferrer">Privacy Statement</a>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
@@ -502,6 +518,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     });
 </script>
-<?php include '../includes/legal_modals.php'; ?>
+
 </body>
 </html>

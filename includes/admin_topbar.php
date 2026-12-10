@@ -5,6 +5,11 @@ $admin_role_label = htmlspecialchars($_SESSION['admin_role'] === 'superadmin'
     : 'Registrar Admin');
 ?>
 <style>
+    /* Global keyboard focus ring for accessibility — applied on all admin/superadmin pages */
+    :focus-visible {
+        outline: 2px solid var(--sa-color, #1a237e);
+        outline-offset: 2px;
+    }
     .admin-profile-menu {
         position: relative;
         display: flex;

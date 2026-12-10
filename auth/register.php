@@ -8,6 +8,7 @@ $errors = [];
 
 $current_year = date('Y');
 $years        = range($current_year, 2010);
+$grad_years   = range($current_year + 10, 2000); // graduation: past graduates up to ~10 years ahead
 
 $courses = [
     'BACHELOR OF SCIENCE IN PSYCHOLOGY',
@@ -41,7 +42,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $address         = trim($_POST['address'] ?? '');
     $program_status  = $_POST['program_status'] ?? 'Undergraduate';
     $course          = trim($_POST['course'] ?? '');
-    $year_admitted   = $_POST['year_admitted'] ?? '';
+    $year_admitted        = $_POST['year_admitted'] ?? '';
+    $date_of_graduation   = $_POST['date_of_graduation'] ?? '';
     $admitted_as     = $_POST['admitted_as'] ?? 'New Freshman';
     $high_school     = trim($_POST['high_school'] ?? '');
     $hs_year_grad    = $_POST['hs_year_grad'] ?? '';
@@ -140,6 +142,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = "Year admitted is required.";
     }
 
+    if (empty($date_of_graduation)) {
+        $errors[] = "Year of graduation is required.";
+    }
+
     if (empty($errors)) {
         try {
             $hashed_password = password_hash($password, PASSWORD_BCRYPT);
@@ -159,6 +165,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'mobile_number'  => $mobile,
                 'course'         => $course,
                 'year_admitted'  => $year_admitted ?: null,
+                'date_of_graduation' => $date_of_graduation ?: null,
                 'admitted_as'    => $admitted_as,
                 'program_status' => $program_status,
                 'high_school'    => $high_school,
@@ -220,6 +227,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Register | PUP e-DocuServe</title>
+    <meta name="robots" content="noindex, nofollow">
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -609,6 +617,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         </div>
 
                         <div class="row mb-3">
+                            <div class="col-6">
+                                <label class="form-label">Year of Graduation <span class="req">*</span></label>
+                                <select name="date_of_graduation" class="form-select" required>
+                                    <option value="">Select year</option>
+                                    <?php foreach ($grad_years as $y): ?>
+                                        <option value="<?= $y ?>" <?= (isset($_POST['date_of_graduation']) && $_POST['date_of_graduation'] == $y) ? 'selected' : '' ?>>
+                                            <?= $y ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
                             <div class="col-8">
                                 <label class="form-label">High School Graduated From</label>
                                 <input type="text" name="high_school" class="form-control" placeholder="High School"
@@ -723,8 +745,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <input class="form-check-input" type="checkbox" id="agreeTerms" name="agree_terms" required>
                             <label class="form-check-label" for="agreeTerms" style="font-size:12px;">
                                 I am a student/graduate of PUP Biñan Campus and I agree to the
-                                <a href="#" data-bs-toggle="modal" data-bs-target="#termsModal" style="color: var(--pup-red);">Terms of Use</a> and
-                                <a href="#" data-bs-toggle="modal" data-bs-target="#privacyModal" style="color: var(--pup-red);">Privacy Statement</a>.
+                                <a href="https://www.pup.edu.ph/terms/" target="_blank" rel="noopener noreferrer" style="color: var(--pup-red);">Terms of Use</a> and
+                                <a href="https://www.pup.edu.ph/privacy/" target="_blank" rel="noopener noreferrer" style="color: var(--pup-red);">Privacy Statement</a>.
                             </label>
                         </div>
                         <button type="submit" class="btn-submit w-100">
@@ -744,8 +766,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <div class="footer-pup">
     © <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus |
-    <a href="#" data-bs-toggle="modal" data-bs-target="#termsModal">Terms of Use</a> |
-    <a href="#" data-bs-toggle="modal" data-bs-target="#privacyModal">Privacy Statement</a>
+    <a href="https://www.pup.edu.ph/terms/" target="_blank" rel="noopener noreferrer">Terms of Use</a> |
+    <a href="https://www.pup.edu.ph/privacy/" target="_blank" rel="noopener noreferrer">Privacy Statement</a>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
@@ -831,6 +853,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         confirmInput.addEventListener('input', checkPasswordComplexity);
     }
 </script>
-<?php include '../includes/legal_modals.php'; ?>
+
 </body>
 </html>

@@ -46,14 +46,14 @@ if (empty($token)) {
                         student_number, last_name, first_name, middle_name, suffix,
                         email, password, date_of_birth, address,
                         mobile_number, course,
-                        year_admitted, admitted_as, program_status,
+                        year_admitted, date_of_graduation, admitted_as, program_status,
                         high_school, hs_year_grad, elementary, elem_year_grad,
                         status, verification_status
                     ) VALUES (
                         ?, ?, ?, ?, ?,
                         ?, ?, ?, ?,
                         ?, ?,
-                        ?, ?, ?,
+                        ?, ?, ?, ?,
                         ?, ?, ?, ?,
                         'Active', 'Pending Verification'
                     )
@@ -70,6 +70,7 @@ if (empty($token)) {
                     $formData['mobile_number'],
                     $formData['course'],
                     $formData['year_admitted'],
+                    $formData['date_of_graduation'] ?? null,
                     $formData['admitted_as'],
                     $formData['program_status'],
                     $formData['high_school'],

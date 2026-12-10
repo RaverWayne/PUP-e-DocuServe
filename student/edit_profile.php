@@ -40,6 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $course         = trim($_POST['course'] ?? '');
     $year_admitted  = trim($_POST['year_admitted'] ?? '');
+    $date_of_graduation = trim($_POST['date_of_graduation'] ?? '');
     $admitted_as    = trim($_POST['admitted_as'] ?? '');
     $program_status = trim($_POST['program_status'] ?? '');
     $high_school    = trim($_POST['high_school'] ?? '');
@@ -75,6 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($address))     $errors[] = "Permanent address is required.";
     if (empty($course))      $errors[] = "Course/Program is required.";
+    if (empty($date_of_graduation)) $errors[] = "Year of graduation is required.";
 
     if (empty($errors)) {
         $pdo->prepare("
@@ -82,6 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 last_name = ?, first_name = ?, middle_name = ?, suffix = ?,
                 date_of_birth = ?, address = ?, mobile_number = ?,
                 course = ?, year_admitted = ?,
+                date_of_graduation = ?,
                 admitted_as = ?, program_status = ?,
                 high_school = ?, hs_year_grad = ?,
                 elementary = ?, elem_year_grad = ?
@@ -91,6 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $suffix_final ?: null,
             $date_of_birth, $address, $mobile_number,
             $course, $year_admitted ?: null,
+            $date_of_graduation ?: null,
             $admitted_as, $program_status,
             $high_school, $hs_year_grad ?: null,
             $elementary, $elem_year_grad ?: null,
@@ -225,6 +229,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($errors)) {
         <li class="nav-item"><a class="nav-link active" href="index.php"><i class="fas fa-user"></i> Profile</a></li>
         <li class="nav-item"><a class="nav-link" href="new_request.php"><i class="fas fa-plus-circle"></i> New Request</a></li>
         <li class="nav-item"><a class="nav-link" href="requests.php"><i class="fas fa-list"></i> Requests</a></li>
+        <li class="nav-item"><a class="nav-link" href="feedback.php"><i class="fas fa-star"></i> Feedback</a></li>
         <li class="nav-item"><a class="nav-link" href="account_settings.php"><i class="fas fa-cog"></i> Account Settings</a></li>
     </ul>
 </div>
@@ -373,6 +378,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($errors)) {
                     </div>
 
                     <div class="col-md-4">
+                        <label class="form-label">Year of Graduation <span style="color:var(--pup-red);">*</span></label>
+                        <input type="number" name="date_of_graduation" class="form-control" required
+                            value="<?= htmlspecialchars($_POST['date_of_graduation'] ?? $user['date_of_graduation'] ?? '') ?>"
+                            placeholder="e.g. 2026" min="2000" max="<?= $current_year + 10 ?>">
+                    </div>
+
+                    <div class="col-md-4">
                         <label class="form-label">Admitted As</label>
                         <select name="admitted_as" class="form-select">
                             <?php $aa = $_POST['admitted_as'] ?? $user['admitted_as'] ?? 'New Freshman'; ?>
@@ -428,8 +440,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($errors)) {
 
 <div style="background:#f8f8f8; border-top:1px solid #ddd; padding:12px 20px; text-align:center; font-size:12px; color:#666;">
     © <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus |
-    <a href="#" style="color:var(--pup-red); text-decoration:none;">Terms of Use</a> |
-    <a href="#" style="color:var(--pup-red); text-decoration:none;">Privacy Statement</a>
+    <a href="https://www.pup.edu.ph/terms/" target="_blank" rel="noopener noreferrer" style="color:var(--pup-red); text-decoration:none;">Terms of Use</a> |
+    <a href="https://www.pup.edu.ph/privacy/" target="_blank" rel="noopener noreferrer" style="color:var(--pup-red); text-decoration:none;">Privacy Statement</a>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>

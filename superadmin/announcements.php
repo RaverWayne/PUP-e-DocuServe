@@ -164,7 +164,7 @@ $current_page  = 'announcements';
                             <div class="ann-content"><?= nl2br(htmlspecialchars($ann['content'])) ?></div>
                             <div class="ann-meta">
                                 <span><i class="fas fa-user me-1"></i><?= htmlspecialchars($ann['created_by']) ?></span>
-                                <span><i class="fas fa-clock me-1"></i><?= date('M d, Y h:i A', strtotime($ann['created_at'])) ?></span>
+                                <span><i class="fas fa-clock me-1"></i><?= date('m/d/Y h:i A', strtotime($ann['created_at'])) ?></span>
                             </div>
                         </div>
                         <div style="display:flex; gap:5px; flex-shrink:0; margin-top:2px;">

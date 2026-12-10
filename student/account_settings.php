@@ -166,6 +166,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <li class="nav-item"><a class="nav-link" href="index.php"><i class="fas fa-user"></i> Profile</a></li>
         <li class="nav-item"><a class="nav-link" href="new_request.php"><i class="fas fa-plus-circle"></i> New Request</a></li>
         <li class="nav-item"><a class="nav-link" href="requests.php"><i class="fas fa-list"></i> Requests</a></li>
+        <li class="nav-item"><a class="nav-link" href="feedback.php"><i class="fas fa-star"></i> Feedback</a></li>
         <li class="nav-item"><a class="nav-link active" href="account_settings.php"><i class="fas fa-cog"></i> Account Settings</a></li>
     </ul>
 </div>
@@ -241,8 +242,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <div class="footer-pup">
     © <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus |
-    <a href="#" data-bs-toggle="modal" data-bs-target="#termsModal">Terms of Use</a> |
-    <a href="#" data-bs-toggle="modal" data-bs-target="#privacyModal">Privacy Statement</a>
+    <a href="https://www.pup.edu.ph/terms/" target="_blank" rel="noopener noreferrer">Terms of Use</a> |
+    <a href="https://www.pup.edu.ph/privacy/" target="_blank" rel="noopener noreferrer">Privacy Statement</a>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
@@ -296,6 +297,6 @@ function checkPasswordComplexity() {
 if (pwdInput) pwdInput.addEventListener('input', checkPasswordComplexity);
 if (confirmInput) confirmInput.addEventListener('input', checkPasswordComplexity);
 </script>
-<?php include '../includes/legal_modals.php'; ?>
+
 </body>
 </html>

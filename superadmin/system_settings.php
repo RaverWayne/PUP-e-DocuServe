@@ -22,7 +22,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'landing'     => ['landing_tagline', 'landing_advisory_title', 'landing_advisory_body', 'landing_howto_title', 'landing_howto_steps', 'landing_instructions_steps', 'landing_instructions_note'],
         'payment'     => ['bank_name', 'bank_account_name', 'bank_account_number', 'gcash_number'],
         'maintenance' => ['maintenance_mode'],
-        'legal'       => ['terms_of_use', 'privacy_statement'],
     ];
 
     if (isset($section_keys[$section])) {
@@ -78,7 +77,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $sectionLabels = [
             'general' => 'General Information', 'landing' => 'Landing Page Content',
             'payment' => 'Payment Information', 'maintenance' => 'Maintenance Mode',
-            'legal' => 'Legal / Policy Pages',
         ];
         $sectionLabel = $sectionLabels[$section] ?? $section;
         $pdo->prepare("INSERT INTO system_logs (action, performed_by, performed_by_id, performed_by_role) VALUES (?, ?, ?, ?)")
@@ -165,7 +163,7 @@ $current_page = 'settings';
                 <div class="section-body">
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label class="form-label">School Year</label>
+                            <label class="form-label">Academic Year</label>
                             <input type="text" name="school_year" class="form-control" value="<?= htmlspecialchars($settings['school_year'] ?? '') ?>" placeholder="e.g. 2025-2026">
                         </div>
                         <div class="col-md-6">
@@ -324,34 +322,26 @@ $current_page = 'settings';
             </div>
         </form>
 
-        <form method="POST">
-            <?= csrf_field() ?>
-            <input type="hidden" name="section" value="legal">
-            <div class="section-card">
-                <div class="section-header"><i class="fas fa-gavel me-2" style="color:#6D1A1A;"></i>Legal / Policy Pages</div>
-                <div class="section-body">
-                    <div style="font-size:12px; color:#888; margin-bottom:16px; padding:10px 14px; background:#fff5f5; border-radius:6px; border-left:4px solid #6D1A1A;">
-                        <i class="fas fa-info-circle me-1"></i>
-                        These texts appear in the <strong>Terms of Use</strong> and <strong>Privacy Statement</strong> modals accessible from the footer of all student-facing pages.
-                    </div>
-                    <div class="row g-3">
-                        <div class="col-12">
-                            <label class="form-label">Terms of Use</label>
-                            <textarea name="terms_of_use" class="form-control" rows="6"
-                                placeholder="Enter your Terms of Use policy text here…"><?= htmlspecialchars($settings['terms_of_use'] ?? '') ?></textarea>
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label">Privacy Statement</label>
-                            <textarea name="privacy_statement" class="form-control" rows="6"
-                                placeholder="Enter your Privacy Statement text here…"><?= htmlspecialchars($settings['privacy_statement'] ?? '') ?></textarea>
-                        </div>
-                        <div class="col-12 pt-2">
-                            <button type="submit" class="btn-save"><i class="fas fa-save me-2"></i>Save Legal Pages</button>
-                        </div>
-                    </div>
+        <div class="section-card">
+            <div class="section-header"><i class="fas fa-gavel me-2" style="color:#6D1A1A;"></i>Legal / Policy Pages</div>
+            <div class="section-body">
+                <div style="font-size:13px; color:#555; line-height:1.7;">
+                    <p style="margin-bottom:10px;">
+                        Terms of Use and Privacy Statement now link directly to the official PUP website.
+                    </p>
+                    <p style="margin-bottom:6px;">
+                        <i class="fas fa-external-link-alt me-1" style="color:#6D1A1A;"></i>
+                        <strong>Terms of Use:</strong>
+                        <a href="https://www.pup.edu.ph/terms/" target="_blank" rel="noopener noreferrer" style="color:#6D1A1A;">https://www.pup.edu.ph/terms/</a>
+                    </p>
+                    <p style="margin-bottom:0;">
+                        <i class="fas fa-external-link-alt me-1" style="color:#6D1A1A;"></i>
+                        <strong>Privacy Statement:</strong>
+                        <a href="https://www.pup.edu.ph/privacy/" target="_blank" rel="noopener noreferrer" style="color:#6D1A1A;">https://www.pup.edu.ph/privacy/</a>
+                    </p>
                 </div>
             </div>
-        </form>
+        </div>
     </div>
 
     <div class="footer-admin">

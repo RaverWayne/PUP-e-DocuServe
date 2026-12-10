@@ -164,15 +164,32 @@ $stmt = $pdo->prepare("
 $stmt->execute([$user_id]);
 $requests = $stmt->fetchAll();
 
+// IDs of closed requests that already have process feedback submitted
+$fb_done_stmt = $pdo->prepare("
+    SELECT request_id FROM feedback
+    WHERE user_id = ? AND form_type = 'process' AND request_id IS NOT NULL
+");
+$fb_done_stmt->execute([$user_id]);
+$fb_done_ids = array_column($fb_done_stmt->fetchAll(PDO::FETCH_ASSOC), 'request_id');
+
+// Check feedback mode — Manual mode hides Give Feedback unless admin triggered it
+$feedback_mode = $pdo->query("SELECT setting_value FROM system_settings WHERE setting_key = 'feedback_mode'")->fetchColumn() ?: 'automatic';
+
 function paymentBadge(string $status) {
     $map = ['Submitted' => 'secondary', 'Being Processed' => 'primary', 'Ready for Pickup' => 'success', 'Claimed' => 'dark', 'Cancelled' => 'danger'];
     $color = $map[$status] ?? 'secondary';
+    if ($status === 'Submitted') {
+        return "<span class='badge' style='background:#555;color:#fff;'>" . htmlspecialchars($status) . "</span>";
+    }
     return "<span class='badge bg-{$color}'>" . htmlspecialchars($status) . "</span>";
 }
 
 function statusBadge(string $status) {
-    $map = ['Awaiting Payment' => ['danger','✗ Unpaid'], 'Payment Submitted' => ['warning text-dark','⏳ Submitted'], 'Payment Verified' => ['success','✔ Verified']];
-    $data = $map[$status] ?? ['secondary', $status];
+    if ($status === 'Payment Submitted') {
+        return '<span class="badge" style="background:#e67e22;color:#fff;"><i class="fas fa-clock me-1"></i>Submitted</span>';
+    }
+    $map = ['Awaiting Payment' => ['danger','✗ Unpaid'], 'Payment Verified' => ['success','✔ Verified']];
+    $data = $map[$status] ?? ['secondary', htmlspecialchars($status)];
     return "<span class='badge bg-{$data[0]}'>" . htmlspecialchars($data[1]) . "</span>";
 }
 ?>
@@ -271,6 +288,7 @@ function statusBadge(string $status) {
         <li class="nav-item"><a class="nav-link" href="index.php"><i class="fas fa-user"></i> Profile</a></li>
         <li class="nav-item"><a class="nav-link" href="new_request.php"><i class="fas fa-plus-circle"></i> New Request</a></li>
         <li class="nav-item"><a class="nav-link active" href="requests.php"><i class="fas fa-list"></i> Requests</a></li>
+        <li class="nav-item"><a class="nav-link" href="feedback.php"><i class="fas fa-star"></i> Feedback</a></li>
         <li class="nav-item"><a class="nav-link" href="account_settings.php"><i class="fas fa-cog"></i> Account Settings</a></li>
     </ul>
 </div>
@@ -301,14 +319,14 @@ function statusBadge(string $status) {
             <?php if (empty($requests)): ?>
                 <div class="empty-state"><i class="fas fa-folder-open"></i>No requests found. <a href="new_request.php" style="color:var(--pup-red);">Submit a new request.</a></div>
             <?php else: ?>
-            <table class="requests-table">
+            <table class="requests-table" role="table" aria-label="Your document requests">
                 <thead>
                     <tr>
-                        <th>Control Number</th>
-                        <th>Details</th>
-                        <th style="text-align:center;">Status</th>
-                        <th style="text-align:center;">Tentative Release Date</th>
-                        <th style="text-align:center;">Action</th>
+                        <th scope="col">Control Number</th>
+                        <th scope="col">Details</th>
+                        <th scope="col" style="text-align:center;">Status</th>
+                        <th scope="col" style="text-align:center;">Tentative Release Date</th>
+                        <th scope="col" style="text-align:center;">Action</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -316,10 +334,16 @@ function statusBadge(string $status) {
                     <tr>
                         <td>
                             <div class="control-number"><?= htmlspecialchars($req['control_number']) ?></div>
-                            <div class="date-info">Date Filed:<br><?= date('d/m/Y', strtotime($req['date_filed'])) ?></div>
+                            <div class="date-info">Date Filed:<br><?= date('m/d/Y', strtotime($req['date_filed'])) ?></div>
                             <?php if ($req['date_verified']): ?>
-                            <div class="date-info">Date Verified:<br><?= date('d/m/Y', strtotime($req['date_verified'])) ?></div>
+                            <div class="date-info">Date Verified:<br><?= date('m/d/Y', strtotime($req['date_verified'])) ?></div>
                             <?php endif; ?>
+                            <div class="mt-1">
+                                <a href="request_form.php?id=<?= (int)$req['id'] ?>"
+                                   class="btn-view" style="font-size:11px; background:#555;">
+                                    <i class="fas fa-file-alt me-1"></i>Request Form
+                                </a>
+                            </div>
                         </td>
                         <td>
                             <div><strong>Documents:</strong> <?= htmlspecialchars($req['documents'] ?? 'N/A') ?></div>
@@ -328,13 +352,33 @@ function statusBadge(string $status) {
                         </td>
                         <td style="text-align:center; min-width:150px;">
                             <?= statusBadge($req['request_status']) ?>
+                            <button class="btn-view ms-1" style="font-size:11px; background:#888; padding:2px 6px;"
+                                onclick="openStatusFlow()" title="View status flow">?</button>
                             <div class="mt-1">
                                 <button class="btn-view" onclick="openDetails(<?= htmlspecialchars(json_encode($req)) ?>)">View Details</button>
                             </div>
+                            <?php
+                            $show_feedback_btn = in_array($req['request_status'], ['Claimed','Cancelled'])
+                                && !in_array($req['id'], $fb_done_ids)
+                                && ($feedback_mode === 'automatic' || !empty($req['feedback_requested']));
+                            ?>
+                            <?php if ($show_feedback_btn): ?>
+                            <div class="mt-1">
+                                <a href="feedback.php?request_id=<?= (int)$req['id'] ?>"
+                                   class="btn-view" style="font-size:11px; background:#f1b800; color:#333; font-weight:600;">
+                                    <i class="fas fa-star me-1"></i>Give Feedback
+                                </a>
+                            </div>
+                            <?php elseif (in_array($req['request_status'], ['Claimed','Cancelled'])
+                                          && in_array($req['id'], $fb_done_ids)): ?>
+                            <div style="font-size:11px; color:#27ae60; margin-top:4px;">
+                                <i class="fas fa-check-circle me-1"></i>Feedback submitted
+                            </div>
+                            <?php endif; ?>
                             <div style="font-size:11px; color:#888; margin-top:4px;">Always "View Details" for more specific updates</div>
                         </td>
                         <td style="text-align:center; min-width:140px;">
-                            <div><?= $req['tentative_release_date'] ? date('d/m/Y', strtotime($req['tentative_release_date'])) : '<span style="color:#aaa;">-</span>' ?></div>
+                            <div><?= $req['tentative_release_date'] ? date('m/d/Y', strtotime($req['tentative_release_date'])) : '<span style="color:#aaa;">-</span>' ?></div>
                             <div class="mt-1" style="font-size:12px;">Paid? <?= paymentBadge($req['payment_status']) ?></div>
                         </td>
                         <td style="text-align:center; min-width:150px;">
@@ -400,8 +444,8 @@ function statusBadge(string $status) {
 
 <div class="footer-pup">
     © <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus |
-    <a href="#" data-bs-toggle="modal" data-bs-target="#termsModal">Terms of Use</a> |
-    <a href="#" data-bs-toggle="modal" data-bs-target="#privacyModal">Privacy Statement</a>
+    <a href="https://www.pup.edu.ph/terms/" target="_blank" rel="noopener noreferrer">Terms of Use</a> |
+    <a href="https://www.pup.edu.ph/privacy/" target="_blank" rel="noopener noreferrer">Privacy Statement</a>
 </div>
 
 <div class="modal fade" id="detailsModal" tabindex="-1">
@@ -489,9 +533,16 @@ function esc(s) {
     }[c]));
 }
 
+// Format YYYY-MM-DD (or datetime) to MM/DD/YYYY
+function fmtDate(s) {
+    if (!s) return '-';
+    const p = s.substring(0, 10).split('-');
+    return p.length === 3 ? p[1] + '/' + p[2] + '/' + p[0] : s;
+}
+
 function openDetails(req) {
     const statusMap = {
-        'Submitted':        '<span class="badge bg-secondary">Submitted</span>',
+        'Submitted':        '<span class="badge" style="background:#555;color:#fff;">Submitted</span>',
         'Being Processed':  '<span class="badge bg-primary">Being Processed</span>',
         'Ready for Pickup': '<span class="badge bg-success">Ready for Pickup</span>',
         'Claimed':          '<span class="badge bg-dark">Claimed</span>',
@@ -499,7 +550,7 @@ function openDetails(req) {
     };
     const payMap = {
         'Awaiting Payment':  '<span class="badge bg-danger">✗ Awaiting Payment</span>',
-        'Payment Submitted': '<span class="badge bg-warning text-dark">⏳ Submitted</span>',
+        'Payment Submitted': '<span class="badge" style="background:#e67e22;color:#fff;"><i class="fas fa-clock me-1"></i>Submitted</span>',
         'Payment Verified':  '<span class="badge bg-success">✔ Verified</span>'
     };
     let html = '<table style="width:100%;font-size:13px;border-collapse:collapse;">';
@@ -508,10 +559,12 @@ function openDetails(req) {
     html += row('Payment Status', payMap[req.payment_status] || esc(req.payment_status));
     html += row('Payment Method', esc(req.payment_method || '-'));
     html += row('Purpose', esc(req.purpose));
+    if (req.school_year) html += row('Academic Year', 'A.Y. ' + esc(req.school_year));
+    if (req.term)        html += row('Term', esc(req.term));
     html += row('Total Amount', '₱ ' + (parseFloat(req.total_amount) || 0).toFixed(2));
-    html += row('Date Filed', req.date_filed ? esc(req.date_filed.substring(0,10)) : '-');
-    html += row('Date Verified', req.date_verified ? esc(req.date_verified.substring(0,10)) : '-');
-    html += row('Tentative Release', esc(req.tentative_release_date || '-'));
+    html += row('Date Filed', fmtDate(req.date_filed));
+    html += row('Date Verified', fmtDate(req.date_verified));
+    html += row('Tentative Release', fmtDate(req.tentative_release_date));
     // Proof of payment link
     html += '<tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:9px 16px;font-weight:600;color:#555;width:160px;background:#fafafa;">Proof of Payment:</td><td style="padding:9px 16px;color:#333;" id="slipCell">';
     if (req.bank_slip_path) {
@@ -621,7 +674,51 @@ function openCancel(reqId, controlNum) {
     document.getElementById('cancelControlNum').textContent = controlNum;
     new bootstrap.Modal(document.getElementById('cancelModal')).show();
 }
+function openStatusFlow() {
+    new bootstrap.Modal(document.getElementById('statusFlowModal')).show();
+}
 </script>
-<?php include '../includes/legal_modals.php'; ?>
+
+<!-- Status Flow Modal -->
+<div class="modal fade" id="statusFlowModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title"><i class="fas fa-info-circle me-2"></i>Request Status Flow</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" style="font-size:13px; padding:20px 24px;">
+                <p style="color:#666; margin-bottom:16px;">Your request moves through these stages:</p>
+                <?php
+                $flow = [
+                    ['Submitted',        'secondary', 'Your request has been received and is waiting for payment verification.'],
+                    ['Being Processed',  'primary',   'Payment is verified. The Registrar is preparing your document.'],
+                    ['Ready for Pickup', 'success',   'Your document is ready. Visit the Registrar\'s Office with a valid ID and your control number.'],
+                    ['Claimed',          'dark',      'You have claimed your document. The request is complete.'],
+                ];
+                foreach ($flow as $i => [$label, $cls, $desc]):
+                ?>
+                <div style="display:flex; align-items:flex-start; gap:12px; margin-bottom:4px;">
+                    <div style="display:flex; flex-direction:column; align-items:center;">
+                        <span class="badge bg-<?= $cls ?>" style="<?= $cls === 'secondary' ? 'background:#555!important;' : '' ?> font-size:12px; padding:5px 10px; min-width:130px; text-align:center;"><?= htmlspecialchars($label) ?></span>
+                        <?php if ($i < count($flow) - 1): ?>
+                        <div style="width:2px; height:14px; background:#ddd; margin:2px 0;"></div>
+                        <?php endif; ?>
+                    </div>
+                    <div style="color:#555; font-size:12px; padding-top:5px;"><?= htmlspecialchars($desc) ?></div>
+                </div>
+                <?php endforeach; ?>
+                <div style="display:flex; align-items:flex-start; gap:12px; margin-top:4px;">
+                    <span class="badge bg-danger" style="font-size:12px; padding:5px 10px; min-width:130px; text-align:center;">Cancelled</span>
+                    <div style="color:#555; font-size:12px; padding-top:5px;">The request was cancelled by you or the Registrar's Office.</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 </body>
 </html>

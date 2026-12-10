@@ -129,7 +129,7 @@ $current_page = 'logs';
                                 <?php endif; ?>
                             </td>
                             <td style="color:#888;"><?= htmlspecialchars($log['target'] ?? '-') ?></td>
-                            <td style="color:#888; font-size:12px; white-space:nowrap;"><?= date('M d, Y h:i A', strtotime($log['created_at'])) ?></td>
+                            <td style="color:#888; font-size:12px; white-space:nowrap;"><?= date('m/d/Y h:i A', strtotime($log['created_at'])) ?></td>
                         </tr>
                         <?php endforeach; ?>
                         <?php endif; ?>

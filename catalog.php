@@ -44,6 +44,14 @@ $category_icons = [
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Document Catalog | PUP e-DocuServe</title>
+    <meta name="description" content="Browse all available academic documents you can request from the PUP Biñan Campus Registrar — transcripts, certifications, CAV, and more.">
+    <meta name="robots" content="index, follow">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Document Catalog | PUP e-DocuServe">
+    <meta property="og:description" content="Browse all available academic documents you can request from the PUP Biñan Campus Registrar.">
+    <meta property="og:image" content="https://edocuserve.up.railway.app/assets/images/pup-logo.png">
+    <meta property="og:url" content="https://edocuserve.up.railway.app/catalog.php">
+    <link rel="canonical" href="https://edocuserve.up.railway.app/catalog.php">
     <link rel="icon" type="image/png" href="assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
           integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM"
@@ -246,9 +254,16 @@ $category_icons = [
             color: #aaa; font-size: 15px; background: white;
             border: 1px solid #e0e0e0; border-radius: 8px; margin-bottom: 24px;
         }
+        .skip-link:focus {
+            position: fixed; top: 0; left: 0; z-index: 9999;
+            background: var(--pup-red); color: #fff;
+            padding: 8px 16px; font-size: 13px; font-weight: 600;
+            border-radius: 0 0 4px 0; text-decoration: none;
+        }
     </style>
 </head>
 <body>
+<a href="#main-content" class="skip-link visually-hidden-focusable">Skip to main content</a>
 
 <nav class="navbar-pup">
     <a href="index.php" class="brand">
@@ -271,7 +286,7 @@ $category_icons = [
     <p class="note">Based on the PUP Citizen's Charter &mdash; for reference only</p>
 </div>
 
-<div class="catalog-wrap">
+<div class="catalog-wrap" id="main-content">
 
     <div class="stats-bar">
         <span class="stat-pill"><i class="fas fa-check-circle"></i> <strong><?= $total_active ?></strong> Available</span>
@@ -403,8 +418,8 @@ $category_icons = [
 <div class="footer-pup">
     &copy; <?= date('Y') ?> Polytechnic University of the Philippines &ndash; Binan Campus |
     <a href="index.php">Home</a> |
-    <a href="#" data-bs-toggle="modal" data-bs-target="#termsModal">Terms of Use</a> |
-    <a href="#" data-bs-toggle="modal" data-bs-target="#privacyModal">Privacy Statement</a>
+    <a href="https://www.pup.edu.ph/terms/" target="_blank" rel="noopener noreferrer">Terms of Use</a> |
+    <a href="https://www.pup.edu.ph/privacy/" target="_blank" rel="noopener noreferrer">Privacy Statement</a>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"
@@ -448,6 +463,6 @@ document.getElementById('catalogSearch').addEventListener('input', filterCatalog
 document.getElementById('catalogCategoryFilter').addEventListener('change', filterCatalog);
 </script>
 
-<?php include 'includes/legal_modals.php'; ?>
+
 </body>
 </html>
