@@ -29,6 +29,12 @@ Options -Indexes
 
 # Security Headers
 <IfModule mod_headers.c>
+    # Enforce HTTPS (only sent when served over HTTPS)
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains" env=HTTPS
+
+    # Content Security Policy
+    Header set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; font-src 'self' data: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; img-src 'self' data: blob: https://res.cloudinary.com; connect-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; frame-ancestors 'self'; form-action 'self'; base-uri 'self'"
+
     # Prevent clickjacking
     Header set X-Frame-Options "SAMEORIGIN"
 
@@ -44,3 +50,7 @@ Options -Indexes
     # Restrict permissions
     Header set Permissions-Policy "geolocation=(), microphone=(), camera=()"
 </IfModule>
+
+# Custom error pages
+ErrorDocument 404 /edocuserve/404.php
+ErrorDocument 403 /edocuserve/404.php

@@ -1,5 +1,9 @@
 <?php
 
+date_default_timezone_set('Asia/Manila');
+
+require_once dirname(__DIR__) . '/includes/security_headers.php';
+
 // Helper to load .env file if present
 $envFile = dirname(__DIR__) . '/.env';
 if (file_exists($envFile) && is_readable($envFile)) {
