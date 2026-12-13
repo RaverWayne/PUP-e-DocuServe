@@ -49,10 +49,27 @@ if ($request_count > 0) {
     $pending_feedback_request = $stmt_pf->fetch();
 }
 
-// Load active documents
+// Load active documents & apply ODRS role/status restrictions (#10)
 $all_docs   = $pdo->query("SELECT * FROM documents WHERE is_active = 1 ORDER BY category, document_name")->fetchAll();
+$progStatus = strtolower(trim($user['program_status'] ?? 'Undergraduate'));
+$isGradOrAlumni = in_array($progStatus, ['graduate', 'graduated', 'alumni'], true);
+$isFirstYear    = ((int)($user['year_admitted'] ?? 0) >= (int)date('Y')) && ($progStatus === 'undergraduate');
+
+function isDocOrderable(array $doc, bool $isGradOrAlumni, bool $isFirstYear): bool {
+    $name = $doc['document_name'] ?? '';
+    if (stripos($name, 'Diploma') !== false && !$isGradOrAlumni) {
+        return false;
+    }
+    if (stripos($name, 'Transcript of Records') !== false && $isFirstYear) {
+        return false;
+    }
+    return true;
+}
+
+$orderable_docs = array_values(array_filter($all_docs, fn($d) => isDocOrderable($d, $isGradOrAlumni, $isFirstYear)));
+$hidden_doc_count = count($all_docs) - count($orderable_docs);
 $categories = [];
-foreach ($all_docs as $doc) $categories[$doc['category']][] = $doc;
+foreach ($orderable_docs as $doc) $categories[$doc['category']][] = $doc;
 
 // Load system settings
 $settings = [];
@@ -134,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stm    = $pdo->prepare("SELECT * FROM documents WHERE id = ? AND is_active = 1");
             $stm->execute([$doc_id]);
             $doc = $stm->fetch();
-            if ($doc) {
+            if ($doc && isDocOrderable($doc, $isGradOrAlumni, $isFirstYear)) {
                 $subtotal  = $doc['price'] * $qty;
                 $total    += $subtotal;
                 $tor_copy  = in_array($doc_id, $tor_doc_ids) ? ($tor_copies[$doc_id] ?? '1st Copy') : null;
@@ -143,6 +160,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($doc_max > $max_days) $max_days = $doc_max;
             }
         }
+        if (empty($items)) {
+            $error = "No eligible documents were selected for your account status.";
+        } else {
 
         $tentative = calculateReleaseDate($max_days > 0 ? $max_days : 5);
 
@@ -182,19 +202,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'student_number' => $user['student_number'] ?? '',
         ]);
 
-        // Redirect to system feedback on first ever request
-        $has_sys_fb = (int)$pdo->prepare("SELECT COUNT(*) FROM feedback WHERE user_id = ? AND form_type = 'system'")->execute([$user_id])
-                      ? $pdo->query("SELECT COUNT(*) FROM feedback WHERE user_id = $user_id AND form_type = 'system'")->fetchColumn()
-                      : 0;
+        // Show Control Number on first request (#7), then prompt for feedback
         $fb_chk = $pdo->prepare("SELECT COUNT(*) FROM feedback WHERE user_id = ? AND form_type = 'system'");
         $fb_chk->execute([$user_id]);
-        if ((int)$fb_chk->fetchColumn() === 0 && $request_count === 0) {
-            header("Location: feedback.php?from=request&control=" . urlencode($control_number));
-            exit();
-        }
+        $prompt_first_feedback = ((int)$fb_chk->fetchColumn() === 0 && $request_count === 0);
 
+        $submitted_request_id     = $request_id;
         $submitted_payment_method = $payment_method;
         $success = true;
+        }
     }
 }
 ?>
@@ -207,6 +223,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
         :root { --pup-red: #6D1A1A; }
         body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 15px; }
@@ -735,7 +752,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="modal-content">
             <div class="modal-header">
                 <h6 class="modal-title"><i class="fas fa-file-alt me-2"></i>Review Your Request</h6>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body" style="font-size:14px; padding:0;">
                 <div style="padding:16px 20px; border-bottom:1px solid #eee;">
@@ -800,29 +816,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <!-- ═══════ What's Next Modal ═══════ -->
 <div class="modal fade" id="whatsNextModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header" style="background:var(--pup-red); color:white;">
-                <h5 class="modal-title"><i class="fas fa-check-circle me-2"></i>Request Submitted!</h5>
-            </div>
-            <div class="modal-body" style="font-size:14px;">
-                <div style="text-align:center; margin-bottom:16px;">
-                    <div style="font-size:11px; color:#888; text-transform:uppercase; letter-spacing:1px;">Control Number</div>
-                    <div style="font-size:24px; font-weight:700; color:var(--pup-red);"><?= htmlspecialchars($control_number) ?></div>
+        <div class="modal-content overflow-hidden" style="border-radius:0.75rem;border:0;">
+            <div class="modal-body p-0" style="font-size:0.9rem;">
+                <div class="ticket-top" style="border-radius:0;">
+                    <div class="d-flex align-items-center justify-content-center gap-2 mb-2" style="font-size:0.95rem;font-weight:700;">
+                        <i class="fas fa-check-circle"></i> Request Submitted!
+                    </div>
+                    <div class="ticket-label">Your Control Number</div>
+                    <div class="ticket-number" id="ticketCtrlNum"><?= htmlspecialchars($control_number) ?></div>
+                    <button type="button" class="btn btn-gold btn-sm" id="btnCopyCtrl" onclick="navigator.clipboard?.writeText(document.getElementById('ticketCtrlNum').textContent.trim()).then(()=>{this.innerHTML='<i class=\'fas fa-check\'></i> Copied';setTimeout(()=>{this.innerHTML='<i class=\'fas fa-copy\'></i> Copy number';},1800);})">
+                        <i class="fas fa-copy"></i> Copy number
+                    </button>
                 </div>
-                <ol id="whatsNextSteps" style="padding-left:20px; margin:0; line-height:1.8;">
-                    <li id="wnStep1" style="margin-bottom:10px;"></li>
-                    <li id="wnStep2" style="margin-bottom:10px;"></li>
-                    <li style="margin-bottom:10px;">Before presenting your receipt at the Registrar's window, take a clear photo of it. This is your personal copy.</li>
-                    <li style="margin-bottom:10px;">Present your original stamped official receipt at the Registrar's window.</li>
-                    <li style="margin-bottom:10px;">Upload your receipt photo in the <strong>Requests</strong> tab.</li>
-                    <li style="margin-bottom:10px;">Monitor your request in the <strong>Requests</strong> tab. You will receive an email notification on every status update.</li>
-                    <li>Once marked <strong>Ready for Pickup</strong>, visit the Registrar's Office with a valid ID and your control number.</li>
-                </ol>
+                <div style="border-top:2px dashed #E7E2DC; margin:0 1.25rem;"></div>
+                <div class="p-4">
+                    <?php if ($submitted_payment_method === 'GCash'): ?>
+                    <div class="p-3 rounded border mb-3 text-center" style="background:#FAF8F5;">
+                        <?php if (!empty($settings['gcash_number'])): ?>
+                            <div class="small text-muted">GCash Number</div>
+                            <div class="fw-bold fs-5 mb-2" style="color:var(--pup-maroon);"><?= htmlspecialchars($settings['gcash_number']) ?></div>
+                        <?php endif; ?>
+                        <?php if (!empty($settings['gcash_qr_path'])): ?>
+                            <img src="<?= htmlspecialchars($settings['gcash_qr_path']) ?>" alt="GCash QR Code" style="max-width:150px; border-radius:0.5rem; border:1px solid #E7E2DC; cursor:pointer;" onclick="showQR(this.src)">
+                            <div class="text-muted mt-1" style="font-size:0.75rem;">Click QR to enlarge</div>
+                        <?php endif; ?>
+                    </div>
+                    <?php elseif ($submitted_payment_method === 'Bank Deposit (LandBank)'): ?>
+                    <div class="p-3 rounded border mb-3 small" style="background:#FAF8F5;">
+                        <?php if (!empty($settings['bank_name'])): ?><div><strong>Bank:</strong> <?= htmlspecialchars($settings['bank_name']) ?></div><?php endif; ?>
+                        <?php if (!empty($settings['bank_account_name'])): ?><div><strong>Account Name:</strong> <?= htmlspecialchars($settings['bank_account_name']) ?></div><?php endif; ?>
+                        <?php if (!empty($settings['bank_account_number'])): ?><div><strong>Account Number:</strong> <span class="fw-bold" style="color:var(--pup-maroon);"><?= htmlspecialchars($settings['bank_account_number']) ?></span></div><?php endif; ?>
+                    </div>
+                    <?php elseif ($submitted_payment_method === 'Direct Payment (Cashier)'): ?>
+                    <div class="p-3 rounded border mb-3 small" style="background:#FAF8F5;">
+                        <strong>PUP Biñan Cashier's Office</strong><br>
+                        <span class="text-muted"><?= htmlspecialchars($settings['office_hours'] ?? 'Monday to Friday, 8:00 AM – 5:00 PM') ?></span>
+                    </div>
+                    <?php endif; ?>
+                    <p class="small text-muted mb-2">Keep this control number for payment and pickup. Pay via Cashier, GCash, or LandBank and upload your receipt in My Requests.</p>
+                    <ol id="whatsNextSteps" style="padding-left:1.25rem; margin:0; line-height:1.7; font-size:0.85rem;">
+                        <li id="wnStep1" class="mb-1"></li>
+                        <li id="wnStep2" class="mb-1"></li>
+                        <li class="mb-1">Upload your proof of payment &amp; reference number in the <strong>Requests</strong> tab.</li>
+                        <li>Once marked <strong>Ready for Pickup</strong>, visit the Registrar's Office with a valid ID and your control number.</li>
+                    </ol>
+                </div>
             </div>
-            <div class="modal-footer" style="justify-content:center;">
+            <div class="modal-footer" style="justify-content:center; gap:0.5rem; background:#FAF8F5; border-top:1px solid #E7E2DC;">
+                <?php if (!empty($submitted_request_id)): ?>
+                <a href="request_form.php?id=<?= (int)$submitted_request_id ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary" style="font-size:14px;">
+                    <i class="fas fa-print me-1"></i> Request Form / Payment Slip
+                </a>
+                <?php endif; ?>
+                <?php if (!empty($prompt_first_feedback)): ?>
+                <a href="feedback.php?from=request&control=<?= urlencode($control_number) ?>" class="btn" style="background:var(--pup-red); color:white; font-weight:600; padding:9px 24px; font-size:14px;">
+                    <i class="fas fa-star me-1"></i> Continue to Feedback
+                </a>
+                <?php else: ?>
                 <a href="requests.php" class="btn" style="background:var(--pup-red); color:white; font-weight:600; padding:9px 28px; font-size:14px;">
                     <i class="fas fa-list me-1"></i> Go to My Requests
                 </a>
+                <?php endif; ?>
             </div>
         </div>
     </div>
@@ -1019,7 +1073,11 @@ function openOrderSummary() {
 }
 
 function confirmSubmit() {
-    bootstrap.Modal.getInstance(document.getElementById('orderSummaryModal')).hide();
+    const btn = document.querySelector('#orderSummaryModal button[onclick="confirmSubmit()"]');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Submitting...';
+    }
     document.getElementById('requestForm').submit();
 }
 </script>

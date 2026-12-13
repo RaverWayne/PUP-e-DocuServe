@@ -3,10 +3,8 @@ session_start();
 require_once '../config/db.php';
 require_once "../includes/session_timeout.php";
 
-if (!isset($_SESSION['admin_id']) || $_SESSION['admin_role'] !== 'superadmin') {
-    header("Location: ../auth/login.php");
-    exit();
-}
+require_once __DIR__ . '/../includes/auth_guard.php';
+requireStaffRole(['superadmin']);
 
 $admin_name = $_SESSION['admin_name'];
 $search     = trim($_GET['search'] ?? '');
@@ -33,8 +31,9 @@ $current_page = 'logs';
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --sa-color: #1a237e; }
+        :root { --pup-red: #6D1A1A; --sa-color: #6D1A1A; }
         body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
         .sidebar { position: fixed; top: 0; left: 0; width: 230px; height: 100vh; background: #0d0d0d; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
         .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 10px; }
@@ -107,20 +106,22 @@ $current_page = 'logs';
                         <?php if (empty($logs)): ?>
                             <tr><td colspan="6" style="text-align:center; color:#aaa; padding:30px;">No logs found.</td></tr>
                         <?php else: ?>
-                        <?php foreach ($logs as $i => $log): ?>
+                        <?php foreach ($logs as $i => $log):
+                            $cleanAction = preg_replace('/\s*\([^)]*->[^)]*\)/', '', $log['action'] ?? '');
+                            $cleanTarget = preg_replace('/\b(?:Admin|User|Request)\s+ID\s+\d+\b/i', 'Account', $log['target'] ?? '-');
+                        ?>
                         <tr>
                             <td style="color:#aaa;"><?= $i + 1 ?></td>
-                            <td><?= htmlspecialchars($log['action']) ?></td>
+                            <td><?= htmlspecialchars($cleanAction) ?></td>
                             <td>
                                 <strong><?= htmlspecialchars($log['performed_by']) ?></strong>
-                                <?php if (!empty($log['performed_by_id'])): ?>
-                                    <div style="font-size:11px; color:#aaa;">ID: <?= intval($log['performed_by_id']) ?></div>
-                                <?php endif; ?>
                             </td>
                             <td>
                                 <?php if (!empty($log['performed_by_role'])): ?>
                                     <?php if ($log['performed_by_role'] === 'superadmin'): ?>
                                         <span class="badge" style="background:var(--sa-color); font-size:10px;">Super Admin</span>
+                                    <?php elseif ($log['performed_by_role'] === 'cashier'): ?>
+                                        <span class="badge" style="background:#D4A017; color:#1E293B; font-size:10px;">Cashier</span>
                                     <?php else: ?>
                                         <span class="badge bg-danger" style="font-size:10px;">Admin</span>
                                     <?php endif; ?>
@@ -128,7 +129,7 @@ $current_page = 'logs';
                                     <span style="color:#ccc; font-size:11px;">—</span>
                                 <?php endif; ?>
                             </td>
-                            <td style="color:#888;"><?= htmlspecialchars($log['target'] ?? '-') ?></td>
+                            <td style="color:#888;"><?= htmlspecialchars($cleanTarget) ?></td>
                             <td style="color:#888; font-size:12px; white-space:nowrap;"><?= date('m/d/Y h:i A', strtotime($log['created_at'])) ?></td>
                         </tr>
                         <?php endforeach; ?>

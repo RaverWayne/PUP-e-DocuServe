@@ -8,10 +8,8 @@ require_once '../includes/slip_url.php';
 require_once '../includes/purge_stale_requests.php';
 require_once 'csrf.php';
 
-if (!isset($_SESSION['admin_id']) || $_SESSION['admin_role'] !== 'admin') {
-    header("Location: ../auth/login.php");
-    exit();
-}
+require_once __DIR__ . '/../includes/auth_guard.php';
+requireStaffRole(['admin']);
 
 $admin_name = $_SESSION['admin_name'];
 $success = '';
@@ -46,30 +44,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $admin_name           = $_SESSION['admin_name'] ?? 'Unknown Admin';
 
     $date_verified = ($payment_status === 'Payment Verified') ? date('Y-m-d') : null;
-
-    // Fetch current status for forward-only check
-    $cur = $pdo->prepare("SELECT request_status FROM requests WHERE id = ?");
-    $cur->execute([$request_id]);
-    $currentStatus = $cur->fetchColumn();
-
-    // Forward-only pipeline order (Cancelled reachable from any non-Claimed)
-    $pipeline = ['Submitted', 'Being Processed', 'Ready for Pickup', 'Claimed'];
-    $curIdx   = array_search($currentStatus, $pipeline);
-    $newIdx   = array_search($request_status, $pipeline);
-
-    // Block backward transitions
-    if ($curIdx !== false && $newIdx !== false && $newIdx < $curIdx) {
-        $_SESSION['flash_error'] = "Cannot revert '$currentStatus' back to '$request_status'. Status transitions are forward-only.";
-        header("Location: manage_requests.php");
-        exit();
-    }
-
-    // Payment gate: Being Processed / Ready for Pickup / Claimed require Payment Verified
-    if ($payment_status !== 'Payment Verified' && in_array($request_status, ['Being Processed', 'Ready for Pickup', 'Claimed'])) {
-        $_SESSION['flash_error'] = "Cannot set request to '$request_status' — payment must be verified first.";
-        header("Location: manage_requests.php");
-        exit();
-    }
+    $expected_req_status = $_POST['expected_request_status'] ?? '';
+    $expected_pay_status = $_POST['expected_payment_status'] ?? '';
 
     // Reason required on every status change
     $reason = trim($_POST['change_reason'] ?? '');
@@ -85,36 +61,91 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
     }
 
-    $old = $pdo->prepare("SELECT request_status, u.first_name, u.email,
-                                  r.control_number, r.tentative_release_date,
-                                  GROUP_CONCAT(d.document_name SEPARATOR ', ') AS documents
-                           FROM requests r
-                           LEFT JOIN users u ON r.user_id = u.id
-                           LEFT JOIN request_items ri ON r.id = ri.request_id
-                           LEFT JOIN documents d ON ri.document_id = d.id
-                           WHERE r.id = ? GROUP BY r.id");
-    $old->execute([$request_id]);
-    $oldReq = $old->fetch();
+    $pdo->beginTransaction();
+    try {
+        // Lock row for update to prevent simultaneous Admin / Super Admin / Cashier overwrites
+        $cur = $pdo->prepare("SELECT request_status, payment_status FROM requests WHERE id = ? FOR UPDATE");
+        $cur->execute([$request_id]);
+        $curRow = $cur->fetch();
+        if (!$curRow) {
+            $pdo->rollBack();
+            $_SESSION['flash_error'] = "Request not found.";
+            header("Location: manage_requests.php");
+            exit();
+        }
+        $currentStatus = $curRow['request_status'];
 
-    $stmt = $pdo->prepare("
-        UPDATE requests
-        SET request_status = ?, payment_status = ?,
-            tentative_release_date = ?,
-            admin_notes = ?, admin_name = ?, date_verified = ?,
-            custom_requirements = ?
-        WHERE id = ?
-    ");
-    $stmt->execute([
-        $request_status, $payment_status,
-        $tentative_release ?: null,
-        $admin_notes, $admin_name, $date_verified,
-        $custom_requirements ?: null,
-        $request_id
-    ]);
+        if (($expected_req_status !== '' && $expected_req_status !== $currentStatus) ||
+            ($expected_pay_status !== '' && $expected_pay_status !== $curRow['payment_status'])) {
+            $pdo->rollBack();
+            $_SESSION['flash_error'] = "This request was updated by another staff member while you had it open. Please review the latest state.";
+            header("Location: manage_requests.php");
+            exit();
+        }
 
-    // Log to request_history with required reason
-    $pdo->prepare("INSERT INTO request_history (request_id, old_status, new_status, changed_by, notes) VALUES (?, ?, ?, ?, ?)")
-        ->execute([$request_id, $currentStatus, $request_status, $admin_name, $reason]);
+        // Forward-only pipeline order (Cancelled reachable from any non-Claimed)
+        $pipeline = ['Submitted', 'Being Processed', 'Ready for Pickup', 'Claimed'];
+        $curIdx   = array_search($currentStatus, $pipeline);
+        $newIdx   = array_search($request_status, $pipeline);
+
+        // Block backward transitions
+        if ($curIdx !== false && $newIdx !== false && $newIdx < $curIdx) {
+            $pdo->rollBack();
+            $_SESSION['flash_error'] = "Cannot revert '$currentStatus' back to '$request_status'. Status transitions are forward-only.";
+            header("Location: manage_requests.php");
+            exit();
+        }
+
+        // Payment gate: Being Processed / Ready for Pickup / Claimed require Payment Verified
+        if ($payment_status !== 'Payment Verified' && in_array($request_status, ['Being Processed', 'Ready for Pickup', 'Claimed'])) {
+            $pdo->rollBack();
+            $_SESSION['flash_error'] = "Cannot set request to '$request_status' — payment must be verified first.";
+            header("Location: manage_requests.php");
+            exit();
+        }
+
+        $old = $pdo->prepare("SELECT request_status, u.first_name, u.email,
+                                      r.control_number, r.tentative_release_date,
+                                      GROUP_CONCAT(d.document_name SEPARATOR ', ') AS documents
+                               FROM requests r
+                               LEFT JOIN users u ON r.user_id = u.id
+                               LEFT JOIN request_items ri ON r.id = ri.request_id
+                               LEFT JOIN documents d ON ri.document_id = d.id
+                               WHERE r.id = ? GROUP BY r.id");
+        $old->execute([$request_id]);
+        $oldReq = $old->fetch();
+
+        $stmt = $pdo->prepare("
+            UPDATE requests
+            SET request_status = ?, payment_status = ?,
+                tentative_release_date = ?,
+                admin_notes = ?, admin_name = ?, date_verified = ?,
+                custom_requirements = ?
+            WHERE id = ?
+        ");
+        $stmt->execute([
+            $request_status, $payment_status,
+            $tentative_release ?: null,
+            $admin_notes, $admin_name, $date_verified,
+            $custom_requirements ?: null,
+            $request_id
+        ]);
+
+        // Log to request_history with required reason
+        $pdo->prepare("INSERT INTO request_history (request_id, old_status, new_status, changed_by, notes) VALUES (?, ?, ?, ?, ?)")
+            ->execute([$request_id, $currentStatus, $request_status, $admin_name, $reason]);
+
+        require_once '../includes/audit_log.php';
+        logSystemAction($pdo, "Updated request {$oldReq['control_number']} to $request_status", $admin_name, $_SESSION['admin_role'], $oldReq['control_number']);
+
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('[admin/manage_requests] ' . $e->getMessage());
+        $_SESSION['flash_error'] = "Could not update request. Please try again.";
+        header("Location: manage_requests.php");
+        exit();
+    }
 
     if ($oldReq && $oldReq['request_status'] !== $request_status && !empty($oldReq['email'])) {
         $html = emailRequestStatusUpdate(
@@ -220,6 +251,7 @@ if (isset($_GET['id'])) {
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
         :root { --pup-red: #6D1A1A; }
         body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
@@ -334,8 +366,14 @@ if (isset($_GET['id'])) {
                     <option value="newest" <?= $sort === 'newest' ? 'selected' : '' ?>>Newest First</option>
                     <option value="oldest" <?= $sort === 'oldest' ? 'selected' : '' ?>>Oldest First</option>
                 </select>
-                <input type="date" name="date_from" value="<?= htmlspecialchars($date_from) ?>" title="From date" class="filter-select">
-                <input type="date" name="date_to"   value="<?= htmlspecialchars($date_to) ?>"   title="To date"   class="filter-select">
+                <label class="d-inline-flex align-items-center gap-1 small text-muted" style="font-size:0.78rem;">
+                    <span>From:</span>
+                    <input type="date" name="date_from" value="<?= htmlspecialchars($date_from) ?>" title="From date" class="filter-select">
+                </label>
+                <label class="d-inline-flex align-items-center gap-1 small text-muted" style="font-size:0.78rem;">
+                    <span>To:</span>
+                    <input type="date" name="date_to" value="<?= htmlspecialchars($date_to) ?>" title="To date" class="filter-select">
+                </label>
                 <input type="text" name="search" placeholder="Search name or control no." value="<?= htmlspecialchars($search) ?>" class="filter-search">
                 <button type="submit" class="filter-btn-submit"><i class="fas fa-search"></i></button>
                 <a href="manage_requests.php" style="font-size:12px; color:#888; text-decoration:none; padding:5px 8px; white-space:nowrap;"><i class="fas fa-times me-1"></i>Clear</a>
@@ -442,10 +480,11 @@ if (isset($_GET['id'])) {
                                 ?>
                             </td>
                             <td style="text-align:center;">
-                                <button class="btn-sm-action btn-manage"
+                                <button type="button" class="btn-icon btn-icon-primary"
+                                    title="Manage Request"
                                     aria-label="Manage request <?= htmlspecialchars($r['control_number']) ?>"
                                     onclick="openManage(<?= htmlspecialchars(json_encode($r)) ?>, <?= htmlspecialchars(json_encode([])) ?>)">
-                                    <i class="fas fa-edit" aria-hidden="true"></i> Manage
+                                    <i class="fas fa-sliders-h" aria-hidden="true"></i>
                                 </button>
                             </td>
                         </tr>
@@ -498,33 +537,28 @@ if (isset($_GET['id'])) {
                     </div>
 
                     <div class="mb-3">
-                        <div style="font-weight:700; margin-bottom:6px;">Payment</div>
-                        <div class="d-flex gap-2 flex-wrap align-items-center">
+                        <div style="font-weight:700; margin-bottom:6px;">Payment &amp; Cashier Cross-Check</div>
+                        <div class="d-flex gap-2 flex-wrap align-items-center mb-2">
                             <span id="mgmt_pm_badge" class="badge bg-secondary" style="font-size:12px;"></span>
+                            <span id="mgmt_pay_ref" class="badge bg-light text-dark border" style="font-size:12px;"></span>
                             <span id="mgmt_slip_proof"></span>
                             <span id="mgmt_slip_receipt"></span>
+                            <span id="mgmt_cashier_receipt"></span>
                         </div>
+                        <div id="mgmt_cashier_info" class="small text-muted"></div>
+                    </div>
+
+                    <input type="hidden" name="expected_request_status" id="mgmt_expected_status">
+                    <input type="hidden" name="expected_payment_status" id="mgmt_expected_payment">
+                    <input type="hidden" name="payment_status" id="mgmt_payment">
+                    <input type="hidden" name="request_status" id="mgmt_status">
+
+                    <div class="mb-3 p-2 rounded border bg-light">
+                        <div class="small fw-semibold mb-2">One-Way Flow Action</div>
+                        <div id="oneWayActions" class="d-flex gap-2 flex-wrap"></div>
                     </div>
 
                     <div class="row g-3 mt-1">
-                        <div class="col-md-6">
-                            <label class="form-label">Payment Status</label>
-                            <select name="payment_status" id="mgmt_payment" class="form-select">
-                                <option value="Awaiting Payment">Awaiting Payment</option>
-                                <option value="Payment Submitted">Payment Submitted</option>
-                                <option value="Payment Verified">Payment Verified</option>
-                            </select>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label">Request Status</label>
-                            <select name="request_status" id="mgmt_status" class="form-select">
-                                <option value="Submitted">Submitted</option>
-                                <option value="Being Processed">Being Processed</option>
-                                <option value="Ready for Pickup">Ready for Pickup</option>
-                                <option value="Claimed">Claimed</option>
-                                <option value="Cancelled">Cancelled</option>
-                            </select>
-                        </div>
                         <div class="col-md-6">
                             <label class="form-label">
                                 Tentative Release Date
@@ -562,13 +596,13 @@ if (isset($_GET['id'])) {
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
                     <button type="button" id="btnRequestFeedback" class="btn btn-sm"
                         style="display:none; background:#f39c12; color:white; border:none;">
                         <i class="fas fa-star me-1"></i> Request Feedback
                     </button>
-                    <button type="submit" class="btn btn-sm" style="background:var(--pup-red); color:white;">
-                        <i class="fas fa-save me-1"></i> Save Changes
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-save me-1"></i> Save Notes Only
                     </button>
                 </div>
             </form>
@@ -576,7 +610,9 @@ if (isset($_GET['id'])) {
     </div>
 </div>
 
+<?php include __DIR__ . '/../includes/preview_modal.php'; ?>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/ui.js"></script>
 <script>
 // Format YYYY-MM-DD (or datetime) to MM/DD/YYYY
 function fmtDate(s) {
@@ -604,10 +640,12 @@ function openManage(req) {
     const hint = req.tentative_release_date ? fmtDate(req.tentative_release_date) : '—';
     document.getElementById('mgmt_release_hint').textContent = hint;
 
+    document.getElementById('mgmt_expected_payment').value = req.payment_status;
+    document.getElementById('mgmt_expected_status').value  = req.request_status;
     document.getElementById('mgmt_payment').value = req.payment_status;
     document.getElementById('mgmt_status').value  = req.request_status;
 
-    syncStatusConstraints();
+    renderOneWayActions(req);
 
     // Show "Request Feedback" button for Claimed/Cancelled in Manual mode
     const fbBtn = document.getElementById('btnRequestFeedback');
@@ -624,15 +662,25 @@ function openManage(req) {
         };
     }
 
-    // Payment method badge
+    // Payment method badge & Cashier cross-check
     const pmBadge = document.getElementById('mgmt_pm_badge');
     pmBadge.textContent = req.payment_method || 'Unknown';
+    const refBadge = document.getElementById('mgmt_pay_ref');
+    refBadge.textContent = req.payment_reference ? ('Ref: ' + req.payment_reference) : 'No Ref No.';
+    const cashierInfo = document.getElementById('mgmt_cashier_info');
+    if (req.cashier_verified_at) {
+        cashierInfo.innerHTML = '<span class="text-success fw-semibold"><i class="fas fa-check-circle me-1"></i>Cashier Verified</span> by ' + (req.cashier_verified_name || 'Cashier') + (req.cashier_or_number ? ' (OR #' + req.cashier_or_number + ')' : '');
+    } else {
+        cashierInfo.innerHTML = '<span class="text-warning"><i class="fas fa-clock me-1"></i>Pending Cashier verification</span>';
+    }
 
     // File links — start loading state
     const proofEl   = document.getElementById('mgmt_slip_proof');
     const receiptEl = document.getElementById('mgmt_slip_receipt');
-    proofEl.innerHTML   = req.bank_slip_path ? '<i class="fas fa-spinner fa-spin me-1"></i>Proof…' : '<span style="color:#aaa;font-size:11px;">No proof uploaded</span>';
-    receiptEl.innerHTML = req.receipt_path   ? '<i class="fas fa-spinner fa-spin me-1"></i>Receipt…' : '<span style="color:#aaa;font-size:11px;">No receipt uploaded</span>';
+    const cashierRcEl = document.getElementById('mgmt_cashier_receipt');
+    proofEl.innerHTML     = req.bank_slip_path ? '<i class="fas fa-spinner fa-spin me-1"></i>Proof…' : '<span style="color:#aaa;font-size:11px;">No proof</span>';
+    receiptEl.innerHTML   = req.receipt_path   ? '<i class="fas fa-spinner fa-spin me-1"></i>Receipt…' : '';
+    cashierRcEl.innerHTML = req.cashier_receipt_path ? '<i class="fas fa-spinner fa-spin me-1"></i>Cashier OR…' : '';
 
     new bootstrap.Modal(document.getElementById('manageModal')).show();
 
@@ -641,7 +689,7 @@ function openManage(req) {
             .then(r => r.json())
             .then(data => {
                 proofEl.innerHTML = data.url
-                    ? `<a href="${data.url}" target="_blank" class="btn btn-sm btn-outline-secondary" style="font-size:12px;"><i class="fas fa-eye me-1"></i>View Proof</a>`
+                    ? `<button type="button" class="btn btn-sm btn-outline-secondary" style="font-size:12px;" onclick="openUnifiedPreview('${data.url}', 'Student Proof of Payment')"><i class="fas fa-eye me-1"></i>Student Proof</button>`
                     : '<span style="color:#aaa;font-size:11px;">Proof unavailable</span>';
             })
             .catch(() => { proofEl.innerHTML = '<span style="color:#aaa;font-size:11px;">Could not load proof</span>'; });
@@ -651,45 +699,63 @@ function openManage(req) {
             .then(r => r.json())
             .then(data => {
                 receiptEl.innerHTML = data.url
-                    ? `<a href="${data.url}" target="_blank" class="btn btn-sm btn-outline-success" style="font-size:12px;"><i class="fas fa-receipt me-1"></i>View Receipt</a>`
+                    ? `<button type="button" class="btn btn-sm btn-outline-success" style="font-size:12px;" onclick="openUnifiedPreview('${data.url}', 'Student Official Receipt')"><i class="fas fa-receipt me-1"></i>Student Receipt</button>`
                     : '<span style="color:#aaa;font-size:11px;">Receipt unavailable</span>';
             })
             .catch(() => { receiptEl.innerHTML = '<span style="color:#aaa;font-size:11px;">Could not load receipt</span>'; });
     }
-}
-
-// Decision Matrix frontend constraints
-function syncStatusConstraints() {
-    const payment = document.getElementById('mgmt_payment');
-    const status  = document.getElementById('mgmt_status');
-    const verified = payment.value === 'Payment Verified';
-
-    // Disable options that require Payment Verified
-    const blockedByUnverified = ['Being Processed', 'Ready for Pickup', 'Claimed'];
-    Array.from(status.options).forEach(opt => {
-        opt.disabled = !verified && blockedByUnverified.includes(opt.value);
-    });
-
-    // If current selection is now invalid, fall back to Submitted
-    if (status.options[status.selectedIndex]?.disabled) {
-        status.value = 'Submitted';
+    if (req.cashier_receipt_path) {
+        fetch('../includes/get_slip_url.php?request_id=' + req.id + '&type=cashier_receipt')
+            .then(r => r.json())
+            .then(data => {
+                cashierRcEl.innerHTML = data.url
+                    ? `<button type="button" class="btn btn-sm btn-outline-primary" style="font-size:12px;" onclick="openUnifiedPreview('${data.url}', 'Cashier Verified Receipt')"><i class="fas fa-cash-register me-1"></i>Cashier Receipt</button>`
+                    : '';
+            })
+            .catch(() => { cashierRcEl.innerHTML = ''; });
     }
 }
 
-document.addEventListener('DOMContentLoaded', function () {
-    const payment = document.getElementById('mgmt_payment');
-    const status  = document.getElementById('mgmt_status');
+function advanceOneWay(newPay, newStatus, defaultReason) {
+    const form = document.querySelector('#manageModal form');
+    const reasonEl = document.getElementById('mgmt_reason');
+    document.getElementById('mgmt_payment').value = newPay;
+    document.getElementById('mgmt_status').value  = newStatus;
+    if (!reasonEl.value.trim()) reasonEl.value = defaultReason;
+    if (newStatus === 'Cancelled' && !document.getElementById('mgmt_notes').value.trim()) {
+        alert('Please enter a cancellation reason in Admin Notes first.');
+        document.getElementById('mgmt_notes').focus();
+        return;
+    }
+    form.submit();
+}
 
-    payment.addEventListener('change', syncStatusConstraints);
+function renderOneWayActions(req) {
+    const box = document.getElementById('oneWayActions');
+    if (!box) return;
+    const st = req.request_status;
+    const pay = req.payment_status;
+    let html = '';
 
-    // When Claimed is selected, lock payment to Payment Verified
-    status.addEventListener('change', function () {
-        if (this.value === 'Claimed') {
-            payment.value = 'Payment Verified';
-            syncStatusConstraints();
+    if (st === 'Claimed' || st === 'Cancelled') {
+        html = `<span class="text-muted small">This request is <strong>${st}</strong> (final state).</span>`;
+    } else {
+        if (pay !== 'Payment Verified') {
+            const label = req.cashier_verified_at
+                ? '<i class="fas fa-check-double me-1"></i>Confirm Cashier Match &amp; Start Processing'
+                : '<i class="fas fa-check me-1"></i>Verify Payment &amp; Start Processing';
+            html += `<button type="button" class="btn btn-sm btn-success" onclick="advanceOneWay('Payment Verified', 'Being Processed', 'Payment verified and processing started')">${label}</button>`;
+        } else if (st === 'Submitted') {
+            html += `<button type="button" class="btn btn-sm btn-primary" onclick="advanceOneWay('Payment Verified', 'Being Processed', 'Started document processing')"><i class="fas fa-cogs me-1"></i>Start Processing</button>`;
+        } else if (st === 'Being Processed') {
+            html += `<button type="button" class="btn btn-sm btn-success" onclick="advanceOneWay('Payment Verified', 'Ready for Pickup', 'Document ready for pickup')"><i class="fas fa-box-open me-1"></i>Mark Ready for Pickup</button>`;
+        } else if (st === 'Ready for Pickup') {
+            html += `<button type="button" class="btn btn-sm btn-dark" onclick="advanceOneWay('Payment Verified', 'Claimed', 'Document claimed by student')"><i class="fas fa-check-circle me-1"></i>Mark as Claimed</button>`;
         }
-    });
-});
+        html += `<button type="button" class="btn btn-sm btn-outline-danger ms-auto" onclick="advanceOneWay('${pay}', 'Cancelled', 'Request cancelled by Registrar')"><i class="fas fa-times me-1"></i>Cancel Request</button>`;
+    }
+    box.innerHTML = html;
+}
 </script>
 
 <div class="modal fade" id="saveConfirmModal" tabindex="-1" data-bs-backdrop="static">

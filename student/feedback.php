@@ -238,9 +238,12 @@ $closed_requests = $closed_stmt->fetchAll();
             .fb-table { min-width: 480px; }
             .fb-table-wrap { overflow-x: auto; }
         }
+        body { min-height: 100vh; display: flex; flex-direction: column; }
+        .content-wrapper { width: 100%; flex: 1 0 auto; }
     </style>
+    <link rel="stylesheet" href="../assets/css/theme.css">
 </head>
-<body>
+<body class="app-shell">
 
 <nav class="navbar-pup">
     <a href="index.php" class="brand">

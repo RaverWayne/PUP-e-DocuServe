@@ -11,7 +11,7 @@ require_once __DIR__ . '/slip_url.php';
 header('Content-Type: application/json');
 
 $role = $_SESSION['admin_role'] ?? '';
-if (!isset($_SESSION['admin_id']) || !in_array($role, ['admin', 'superadmin'])) {
+if (!isset($_SESSION['admin_id']) || !in_array($role, ['admin', 'superadmin', 'cashier'], true)) {
     echo json_encode(['error' => 'Unauthorized']);
     exit();
 }
@@ -22,7 +22,7 @@ if ($request_id <= 0) {
     exit();
 }
 
-$stmt = $pdo->prepare("SELECT bank_slip_path, receipt_path FROM requests WHERE id = ?");
+$stmt = $pdo->prepare("SELECT bank_slip_path, receipt_path, cashier_receipt_path FROM requests WHERE id = ?");
 $stmt->execute([$request_id]);
 $row = $stmt->fetch();
 
@@ -31,6 +31,10 @@ if (!$row) {
     exit();
 }
 
-$type = $_GET['type'] ?? 'proof'; // 'proof' → bank_slip_path, 'receipt' → receipt_path
-$path = ($type === 'receipt') ? $row['receipt_path'] : $row['bank_slip_path'];
+$type = $_GET['type'] ?? 'proof'; // 'proof' → bank_slip_path, 'receipt' → receipt_path, 'cashier_receipt' → cashier_receipt_path
+$path = match ($type) {
+    'receipt'         => $row['receipt_path'],
+    'cashier_receipt' => $row['cashier_receipt_path'] ?? '',
+    default           => $row['bank_slip_path'],
+};
 echo json_encode(['url' => getSlipUrl($path)]);

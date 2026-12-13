@@ -21,6 +21,13 @@ function getSlipUrl(?string $path, string $base = '../assets/uploads/'): string 
     if (str_starts_with($path, 'edocuserve/slips/')) {
         $cloudinary = getCloudinary();
         if ($cloudinary === null) {
+            // Local WAMP fallback if file exists locally
+            $local = dirname(__DIR__) . '/assets/uploads/' . basename($path);
+            foreach (['', '.jpg', '.jpeg', '.png', '.pdf'] as $ext) {
+                if (file_exists($local . $ext)) {
+                    return $base . basename($path) . $ext;
+                }
+            }
             return '';
         }
         return (string) $cloudinary->image($path)->toUrl();

@@ -5,10 +5,8 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once '../config/db.php';
 require_once "../includes/session_timeout.php";
 
-if (!isset($_SESSION['admin_id']) || ($_SESSION['admin_role'] ?? '') !== 'superadmin') {
-    header("Location: ../auth/login.php");
-    exit();
-}
+require_once __DIR__ . '/../includes/auth_guard.php';
+requireStaffRole(['superadmin']);
 
 // Kept because sidebar.php / admin_topbar.php may read this
 $admin_name = $_SESSION['admin_name'] ?? '';
@@ -41,6 +39,27 @@ $recent = $pdo->query("
 ")->fetchAll();
 
 $logs = $pdo->query("SELECT * FROM system_logs ORDER BY created_at DESC LIMIT 5")->fetchAll();
+
+// Consolidated Analytics & Reports (merged from reports.php)
+$date_from = $_GET['date_from'] ?? date('Y-m-01');
+$date_to   = $_GET['date_to']   ?? date('Y-m-d');
+
+$by_status_stmt = $pdo->prepare("SELECT request_status, COUNT(*) as count FROM requests WHERE DATE(date_filed) BETWEEN ? AND ? GROUP BY request_status");
+$by_status_stmt->execute([$date_from, $date_to]);
+$by_status = $by_status_stmt->fetchAll();
+
+$top_docs_stmt = $pdo->prepare("
+    SELECT d.document_name, COUNT(ri.id) as count
+    FROM request_items ri
+    JOIN documents d ON ri.document_id = d.id
+    JOIN requests r ON ri.request_id = r.id
+    WHERE DATE(r.date_filed) BETWEEN ? AND ?
+    GROUP BY d.document_name
+    ORDER BY count DESC
+    LIMIT 6
+");
+$top_docs_stmt->execute([$date_from, $date_to]);
+$top_docs = $top_docs_stmt->fetchAll();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -51,8 +70,10 @@ $logs = $pdo->query("SELECT * FROM system_logs ORDER BY created_at DESC LIMIT 5"
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <style>
-        :root { --pup-red: #6D1A1A; --sa-color: #1a237e; }
+        :root { --pup-red: #6D1A1A; --sa-color: #6D1A1A; }
         body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
 
         .sidebar { position: fixed; top: 0; left: 0; width: 230px; height: 100vh; background: #0d0d0d; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
@@ -164,11 +185,11 @@ $logs = $pdo->query("SELECT * FROM system_logs ORDER BY created_at DESC LIMIT 5"
         </div>
 
         <div class="summary-grid" style="margin-bottom:16px;">
-            <a href="reports.php" style="text-decoration:none; grid-column: span 1;">
-                <div class="summary-card" style="border-left-color:#1a237e; cursor:pointer; transition: box-shadow 0.2s;" onmouseover="this.style.boxShadow='0 4px 12px rgba(0,0,0,0.12)'" onmouseout="this.style.boxShadow=''">
-                    <div class="card-icon" style="background:#1a237e;"><i class="fas fa-chart-bar"></i></div>
-                    <div><div style="font-size:13px; font-weight:700; color:#333;">Reports &amp; Analytics</div><div class="card-label">View detailed reports</div></div>
-                    <i class="fas fa-arrow-right ms-auto" style="color:#1a237e; font-size:14px;"></i>
+            <a href="students.php" style="text-decoration:none; grid-column: span 1;">
+                <div class="summary-card" style="border-left-color:#6D1A1A; cursor:pointer; transition: box-shadow 0.2s;" onmouseover="this.style.boxShadow='0 4px 12px rgba(0,0,0,0.12)'" onmouseout="this.style.boxShadow=''">
+                    <div class="card-icon" style="background:#6D1A1A;"><i class="fas fa-users"></i></div>
+                    <div><div style="font-size:13px; font-weight:700; color:#333;">Manage Students</div><div class="card-label">Verify &amp; view accounts</div></div>
+                    <i class="fas fa-arrow-right ms-auto" style="color:#6D1A1A; font-size:14px;"></i>
                 </div>
             </a>
             <a href="manage_requests.php" style="text-decoration:none; grid-column: span 1;">
@@ -203,6 +224,32 @@ $logs = $pdo->query("SELECT * FROM system_logs ORDER BY created_at DESC LIMIT 5"
                 <a href="manage_requests.php?status=Pending" class="btn btn-sm btn-outline-danger ms-2" style="font-size:11px;">Review Requests</a>
             </div>
         <?php endif; ?>
+
+        <!-- Consolidated Reports & Export Section -->
+        <div class="section-card mb-3">
+            <div class="section-header">
+                <span><i class="fas fa-chart-bar me-2" style="color:var(--pup-maroon);"></i>Reports &amp; Analytics</span>
+                <form method="GET" class="d-flex gap-2 flex-wrap align-items-center">
+                    <input type="date" name="date_from" class="form-control form-control-sm" style="width:auto;" value="<?= htmlspecialchars($date_from) ?>">
+                    <span class="small text-muted">to</span>
+                    <input type="date" name="date_to" class="form-control form-control-sm" style="width:auto;" value="<?= htmlspecialchars($date_to) ?>">
+                    <button type="submit" class="btn btn-pup btn-sm">Apply</button>
+                    <a href="export.php" class="btn btn-outline-success btn-sm"><i class="fas fa-file-export me-1"></i>Export Report Data</a>
+                </form>
+            </div>
+            <div class="section-body">
+                <div class="settings-grid-2">
+                    <div>
+                        <div class="small fw-semibold text-muted mb-2">Requests by Status</div>
+                        <canvas id="saStatusChart" height="190"></canvas>
+                    </div>
+                    <div>
+                        <div class="small fw-semibold text-muted mb-2">Top Requested Documents</div>
+                        <canvas id="saTopDocsChart" height="190"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
 
         <div class="two-col">
             <div class="section-card">
@@ -297,5 +344,31 @@ $logs = $pdo->query("SELECT * FROM system_logs ORDER BY created_at DESC LIMIT 5"
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+(function() {
+    const statusData = <?= json_encode($by_status) ?>;
+    const docsData   = <?= json_encode($top_docs) ?>;
+    if (document.getElementById('saStatusChart') && window.Chart) {
+        new Chart(document.getElementById('saStatusChart'), {
+            type: 'doughnut',
+            data: {
+                labels: statusData.map(r => r.request_status),
+                datasets: [{ data: statusData.map(r => parseInt(r.count, 10)), backgroundColor: ['#64748B','#2563EB','#16A34A','#1E293B','#DC2626'] }]
+            },
+            options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+    if (document.getElementById('saTopDocsChart') && window.Chart) {
+        new Chart(document.getElementById('saTopDocsChart'), {
+            type: 'bar',
+            data: {
+                labels: docsData.map(r => r.document_name.length > 26 ? r.document_name.slice(0, 26) + '…' : r.document_name),
+                datasets: [{ label: 'Requests', data: docsData.map(r => parseInt(r.count, 10)), backgroundColor: '#6D1A1A' }]
+            },
+            options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } } }
+        });
+    }
+})();
+</script>
 </body>
 </html>

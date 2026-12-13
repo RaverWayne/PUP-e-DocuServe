@@ -63,7 +63,6 @@ $current_page = $current_page ?? '';
         <a href="manage_admins.php" class="<?= $current_page==='admins'?'active':'' ?>"><i class="fas fa-user-shield"></i> Manage Admins</a>
         <a href="manage_documents.php" class="<?= $current_page==='documents'?'active':'' ?>"><i class="fas fa-file-invoice"></i> Manage Documents</a>
         <div class="nav-section">Reports &amp; Tools</div>
-        <a href="reports.php" class="<?= $current_page==='reports'?'active':'' ?>"><i class="fas fa-chart-bar"></i> Reports</a>
         <a href="feedback.php" class="<?= $current_page==='feedback'?'active':'' ?>"><i class="fas fa-star"></i> Feedback</a>
         <a href="announcements.php" class="<?= $current_page==='announcements'?'active':'' ?>"><i class="fas fa-bullhorn"></i> Announcements</a>
         <a href="export.php" class="<?= $current_page==='export'?'active':'' ?>"><i class="fas fa-file-export"></i> Export Data</a>

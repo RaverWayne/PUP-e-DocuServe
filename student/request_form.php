@@ -1,5 +1,7 @@
 ﻿<?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require_once '../config/db.php';
 require_once 'csrf.php';
 
@@ -11,27 +13,41 @@ if (isset($_SESSION['user_id']) && isset($_SESSION['last_activity'])) {
 }
 $_SESSION['last_activity'] = time();
 
-if (!isset($_SESSION['user_id'])) {
+$isStaff = isset($_SESSION['admin_id']) && in_array($_SESSION['admin_role'] ?? '', ['admin', 'superadmin', 'cashier'], true);
+
+if (!$isStaff && !isset($_SESSION['user_id'])) {
     header("Location: ../auth/login.php?redirect=student/request_form.php"); exit();
 }
 
-$user_id    = $_SESSION['user_id'];
+$user_id    = $_SESSION['user_id'] ?? 0;
 $request_id = intval($_GET['id'] ?? 0);
 
 if ($request_id <= 0) {
     http_response_code(404); echo "Request not found."; exit();
 }
 
-// Fetch request — must belong to this user
-$stmt = $pdo->prepare("
-    SELECT r.*, u.last_name, u.first_name, u.middle_name, u.suffix,
-           u.student_number, u.course, u.mobile_number, u.email,
-           u.date_of_graduation
-    FROM requests r
-    JOIN users u ON r.user_id = u.id
-    WHERE r.id = ? AND r.user_id = ?
-");
-$stmt->execute([$request_id, $user_id]);
+// Fetch request — student owns it, or staff can view for verification
+if ($isStaff) {
+    $stmt = $pdo->prepare("
+        SELECT r.*, u.last_name, u.first_name, u.middle_name, u.suffix,
+               u.student_number, u.course, u.mobile_number, u.email,
+               u.date_of_graduation
+        FROM requests r
+        JOIN users u ON r.user_id = u.id
+        WHERE r.id = ?
+    ");
+    $stmt->execute([$request_id]);
+} else {
+    $stmt = $pdo->prepare("
+        SELECT r.*, u.last_name, u.first_name, u.middle_name, u.suffix,
+               u.student_number, u.course, u.mobile_number, u.email,
+               u.date_of_graduation
+        FROM requests r
+        JOIN users u ON r.user_id = u.id
+        WHERE r.id = ? AND r.user_id = ?
+    ");
+    $stmt->execute([$request_id, $user_id]);
+}
 $req = $stmt->fetch();
 
 if (!$req) {
@@ -409,7 +425,8 @@ if (isset($_GET['pdf'])) {
     </style>
 </head>
 <body>
-
+<?php $embedMode = !empty($CASHIER_EMBED) || !empty($_GET['embed']); ?>
+<?php if (!$embedMode): ?>
 <nav class="navbar-pup">
     <a href="index.php" class="brand">
         <img src="../assets/images/pup-logo.png" alt="PUP" onerror="this.style.display='none'">
@@ -439,8 +456,9 @@ if (isset($_GET['pdf'])) {
         <li class="nav-item"><a class="nav-link" href="account_settings.php"><i class="fas fa-cog"></i> Account Settings</a></li>
     </ul>
 </div>
+<?php endif; ?>
 
-<div class="page-wrapper">
+<div class="page-wrapper"<?= $embedMode ? ' style="margin:0.75rem auto;"' : '' ?>>
 
     <div class="action-bar">
         <div class="info">
@@ -448,9 +466,11 @@ if (isset($_GET['pdf'])) {
             <span style="margin-left:12px; font-size:12px; color:#888;">Filed: <?= $date_filed ?></span>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <?php if (!$embedMode): ?>
             <a href="requests.php" class="btn-action btn-back">
                 <i class="fas fa-arrow-left"></i> Back
             </a>
+            <?php endif; ?>
             <button onclick="window.print()" class="btn-action btn-print">
                 <i class="fas fa-print"></i> Print
             </button>

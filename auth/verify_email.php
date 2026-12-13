@@ -35,8 +35,13 @@ if (empty($token)) {
         $email    = $pending['email'];
 
         // Check if email or student number already in users (edge case: admin added them manually)
-        $existing = $pdo->prepare("SELECT id FROM users WHERE email = ? OR student_number = ?");
-        $existing->execute([$email, $pending['student_number']]);
+        if (!empty($pending['student_number'])) {
+            $existing = $pdo->prepare("SELECT id FROM users WHERE email = ? OR student_number = ?");
+            $existing->execute([$email, $pending['student_number']]);
+        } else {
+            $existing = $pdo->prepare("SELECT id FROM users WHERE email = ?");
+            $existing->execute([$email]);
+        }
         $alreadyExists = $existing->fetch();
 
         if (!$alreadyExists) {

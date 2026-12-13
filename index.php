@@ -277,12 +277,18 @@ function steps_list(string $key, array $settings, string $fallback = ''): array 
     <p class="subtitle">Online Document Request System</p>
     <p class="subtitle-sm">For Students and Graduates of PUP Binan Campus</p>
     <p class="subtitle-sm">
-        For concerns, email us at
+        <i class="fas fa-clock me-1" style="color:var(--pup-gold);"></i> <?= s('office_hours', $settings, 'Monday to Friday, 8:00 AM – 5:00 PM') ?>
+        &nbsp;|&nbsp;
+        <i class="fas fa-phone me-1" style="color:var(--pup-gold);"></i> <?= s('office_contact', $settings, '(049) 123-4567') ?>
+        &nbsp;|&nbsp;
         <a href="mailto:<?= s('office_email', $settings, 'registrar.binan@pup.edu.ph') ?>"
            style="color: var(--pup-gold);">
             <?= s('office_email', $settings, 'registrar.binan@pup.edu.ph') ?>
         </a>
     </p>
+    <?php if (!empty($settings['processing_notice'])): ?>
+    <p class="subtitle-sm" style="opacity:0.9;"><i class="fas fa-info-circle me-1" style="color:var(--pup-gold);"></i><?= htmlspecialchars($settings['processing_notice']) ?></p>
+    <?php endif; ?>
     <p class="tagline"><?= s('landing_tagline', $settings, 'Request, Pay, Submit the Requirements, Monitor, and Claim.') ?></p>
     <a href="#" class="btn-instructions" data-bs-toggle="modal" data-bs-target="#instructionsModal">
         <i class="fas fa-info-circle me-2"></i>Read Instructions

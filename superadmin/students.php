@@ -5,10 +5,8 @@ require_once "../includes/session_timeout.php";
 require_once '../includes/mailer.php';
 require_once 'csrf.php';
 
-if (!isset($_SESSION['admin_id']) || $_SESSION['admin_role'] !== 'superadmin') {
-    header("Location: ../auth/login.php");
-    exit();
-}
+require_once __DIR__ . '/../includes/auth_guard.php';
+requireStaffRole(['superadmin']);
 
 $admin_id   = $_SESSION['admin_id'];
 $admin_name = $_SESSION['admin_name'];
@@ -166,8 +164,9 @@ $current_page = 'students';
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --sa-color: #1a237e; }
+        :root { --pup-red: #6D1A1A; --sa-color: #6D1A1A; }
         body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
         .sidebar { position: fixed; top: 0; left: 0; width: 230px; height: 100vh; background: #0d0d0d; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
         .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 10px; }
@@ -316,41 +315,38 @@ $current_page = 'students';
                                 <span class="badge <?= $vscls ?>"><?= htmlspecialchars($vs) ?></span>
                             </td>
                             <td style="font-size:12px;"><?= date('m/d/Y', strtotime($s['created_at'])) ?></td>
-                            <td style="text-align:center; min-width:200px;">
-                                <div style="display:flex; gap:3px; justify-content:center; flex-wrap:wrap;">
-                                    <button class="btn-sm-action" style="background:#3498db; color:white;"
+                            <td style="text-align:center; white-space:nowrap;">
+                                <?php $fullNameJson = htmlspecialchars(json_encode(strtoupper($s['last_name']) . ', ' . $s['first_name'])); ?>
+                                <div class="action-group justify-content-center">
+                                    <button type="button" class="btn-icon" title="View Profile"
                                         onclick="openStudentProfile(<?= htmlspecialchars(json_encode($s)) ?>)">
-                                        <i class="fas fa-eye"></i> View
+                                        <i class="fas fa-eye"></i>
                                     </button>
                                     <?php if (($s['verification_status'] ?? '') === 'Pending Verification'): ?>
-                                        <button class="btn-sm-action btn-enable"
-                                            onclick="openStudentConfirm(<?= $s['id'] ?>, 'approve', <?= htmlspecialchars(json_encode(strtoupper($s['last_name']) . ', ' . $s['first_name'])) ?>)">
-                                            <i class="fas fa-check"></i> Approve
+                                        <button type="button" class="btn-icon text-success" title="Approve Student"
+                                            onclick="openStudentConfirm(<?= $s['id'] ?>, 'approve', <?= $fullNameJson ?>)">
+                                            <i class="fas fa-check"></i>
                                         </button>
-                                        <button class="btn-sm-action btn-disable"
-                                            onclick="openStudentConfirm(<?= $s['id'] ?>, 'reject', <?= htmlspecialchars(json_encode(strtoupper($s['last_name']) . ', ' . $s['first_name'])) ?>)">
-                                            <i class="fas fa-times"></i> Reject
+                                        <button type="button" class="btn-icon text-danger" title="Reject Student"
+                                            onclick="openStudentConfirm(<?= $s['id'] ?>, 'reject', <?= $fullNameJson ?>)">
+                                            <i class="fas fa-times"></i>
                                         </button>
-                                    <?php elseif (($s['verification_status'] ?? '') === 'Active'): ?>
-                                        <button class="btn-sm-action btn-disable"
-                                            onclick="openStudentConfirm(<?= $s['id'] ?>, 'deactivate', <?= htmlspecialchars(json_encode(strtoupper($s['last_name']) . ', ' . $s['first_name'])) ?>)">
-                                            <i class="fas fa-ban"></i> Deactivate
-                                        </button>
-                                        <button class="btn-sm-action btn-reset"
-                                            onclick="openStudentReset(<?= $s['id'] ?>, <?= htmlspecialchars(json_encode(strtoupper($s['last_name']) . ', ' . $s['first_name'])) ?>)">
-                                            <i class="fas fa-key"></i> Reset
-                                        </button>
-                                    <?php elseif (($s['verification_status'] ?? '') === 'Rejected'): ?>
-                                        <button class="btn-sm-action btn-enable"
-                                            onclick="openStudentConfirm(<?= $s['id'] ?>, 'reactivate', <?= htmlspecialchars(json_encode(strtoupper($s['last_name']) . ', ' . $s['first_name'])) ?>)">
-                                            <i class="fas fa-undo"></i> Reactivate
-                                        </button>
-                                    <?php endif; ?>
-                                    <?php if (($s['verification_status'] ?? '') !== 'Pending Verification'): ?>
-                                    <button class="btn-sm-action" style="background:#8B0000; color:white;"
-                                        onclick="openStudentConfirm(<?= $s['id'] ?>, 'delete_student', <?= htmlspecialchars(json_encode(strtoupper($s['last_name']) . ', ' . $s['first_name'])) ?>)">
-                                        <i class="fas fa-trash"></i> Delete
-                                    </button>
+                                    <?php else: ?>
+                                        <div class="dropdown">
+                                            <button type="button" class="btn-icon" data-bs-toggle="dropdown" title="More Actions" aria-label="More actions">
+                                                <i class="fas fa-ellipsis-v"></i>
+                                            </button>
+                                            <ul class="dropdown-menu dropdown-menu-end">
+                                                <?php if (($s['verification_status'] ?? '') === 'Active'): ?>
+                                                <li><button type="button" class="dropdown-item" onclick="openStudentConfirm(<?= $s['id'] ?>, 'deactivate', <?= $fullNameJson ?>)"><i class="fas fa-ban text-warning me-2"></i>Deactivate</button></li>
+                                                <li><button type="button" class="dropdown-item" onclick="openStudentReset(<?= $s['id'] ?>, <?= $fullNameJson ?>)"><i class="fas fa-key text-primary me-2"></i>Reset Password</button></li>
+                                                <?php elseif (($s['verification_status'] ?? '') === 'Rejected'): ?>
+                                                <li><button type="button" class="dropdown-item" onclick="openStudentConfirm(<?= $s['id'] ?>, 'reactivate', <?= $fullNameJson ?>)"><i class="fas fa-undo text-success me-2"></i>Reactivate</button></li>
+                                                <?php endif; ?>
+                                                <li><hr class="dropdown-divider"></li>
+                                                <li><button type="button" class="dropdown-item text-danger" onclick="openStudentConfirm(<?= $s['id'] ?>, 'delete_student', <?= $fullNameJson ?>)"><i class="fas fa-trash me-2"></i>Delete</button></li>
+                                            </ul>
+                                        </div>
                                     <?php endif; ?>
                                 </div>
                             </td>
@@ -369,6 +365,7 @@ $current_page = 'students';
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/ui.js"></script>
 
 <div class="modal fade" id="studentProfileModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered modal-lg">

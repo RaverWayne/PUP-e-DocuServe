@@ -5,10 +5,8 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once '../config/db.php';
 require_once "../includes/session_timeout.php";
 
-if (!isset($_SESSION['admin_id']) || ($_SESSION['admin_role'] ?? '') !== 'admin') {
-    header("Location: ../auth/login.php");
-    exit();
-}
+require_once __DIR__ . '/../includes/auth_guard.php';
+requireStaffRole(['admin']);
 
 // Kept because sidebar.php / admin_topbar.php may read these
 $admin_id   = $_SESSION['admin_id'];
@@ -49,6 +47,7 @@ $recent = $pdo->query("
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
         :root { --pup-red: #6D1A1A; --pup-gold: #FFD700; }
         body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }

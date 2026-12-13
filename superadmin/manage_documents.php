@@ -4,10 +4,8 @@ require_once '../config/db.php';
 require_once "../includes/session_timeout.php";
 require_once 'csrf.php';
 
-if (!isset($_SESSION['admin_id']) || $_SESSION['admin_role'] !== 'superadmin') {
-    header("Location: ../auth/login.php");
-    exit();
-}
+require_once __DIR__ . '/../includes/auth_guard.php';
+requireStaffRole(['superadmin']);
 
 $admin_name = $_SESSION['admin_name'];
 $success = '';
@@ -109,8 +107,9 @@ $current_page = 'documents';
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --sa-color: #1a237e; }
+        :root { --pup-red: #6D1A1A; --sa-color: #6D1A1A; }
         body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
         .sidebar { position: fixed; top: 0; left: 0; width: 230px; height: 100vh; background: #0d0d0d; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
         .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 10px; }
@@ -144,7 +143,7 @@ $current_page = 'documents';
         .form-control:focus, .form-select:focus { border-color: var(--sa-color); box-shadow: 0 0 0 2px rgba(26,35,126,0.1); }
         .field-hint { font-size: 11px; color: #999; margin-top: 3px; }
         .btn-add { background: var(--sa-color); color: white; border: none; padding: 8px 20px; border-radius: 4px; font-size: 13px; font-weight: 600; cursor: pointer; }
-        .btn-add:hover { background: #283593; }
+        .btn-add:hover { background: #531313; }
         .btn-sm-action { padding: 4px 10px; border-radius: 4px; font-size: 11px; border: none; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
         .btn-edit { background: #3498db; color: white; }
         .btn-edit:hover { background: #2980b9; }
@@ -179,11 +178,11 @@ $current_page = 'documents';
         <?php endif; ?>
 
         <div class="section-card">
-            <div class="section-header"><i class="fas fa-plus-circle me-2" style="color:var(--sa-color);"></i>Add New Document</div>
-            <div class="section-body">
-                <div class="public-facing-note">
-                    <strong><i class="fas fa-globe me-1"></i> Public Visibility:</strong> Description, Requirements, and General Clearance flag are shown publicly on the landing page to all visitors — no login required.
-                </div>
+            <div class="section-header" style="cursor:pointer;" onclick="document.getElementById('addDocBody').classList.toggle('d-none')">
+                <span><i class="fas fa-plus-circle me-2" style="color:var(--sa-color);"></i>Add New Document</span>
+                <button type="button" class="btn btn-pup btn-sm"><i class="fas fa-plus me-1"></i>Toggle Form</button>
+            </div>
+            <div class="section-body d-none" id="addDocBody">
                 <form method="POST">
                     <?= csrf_field() ?>
                     <input type="hidden" name="action" value="add">
@@ -222,18 +221,12 @@ $current_page = 'documents';
 
                     <div class="row g-3 mb-3">
                         <div class="col-md-4">
-                            <label class="form-label">
-                                Short Description
-                                <span class="public-note"><i class="fas fa-globe me-1"></i> shown on landing page</span>
-                            </label>
+                            <label class="form-label">Short Description</label>
                             <textarea name="description" class="form-control" rows="2"
-                                placeholder="e.g. Official certification attesting to the student's good moral standing…"></textarea>
+                                placeholder="Short description for catalog..."></textarea>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">
-                                Submission Requirements
-                                <span class="public-note"><i class="fas fa-globe me-1"></i> shown on landing page</span>
-                            </label>
+                            <label class="form-label">Submission Requirements</label>
                             <textarea name="requirements" class="form-control" rows="2"
                                 placeholder="e.g. • ODRS Application Voucher&#10;• Proof of Payment (Official Receipt)&#10;• Valid ID"></textarea>
                             <div class="field-hint">Use • bullet points, one item per line. Based on the PUP Citizen's Charter.</div>

@@ -1,13 +1,14 @@
 <?php
 require_once __DIR__ . '/includes/security_headers.php';
 http_response_code(404);
+$base404 = str_starts_with($_SERVER['REQUEST_URI'] ?? '', '/edocuserve/') ? '/edocuserve' : '';
 ?><!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Page Not Found | PUP e-DocuServe</title>
-    <link rel="icon" type="image/png" href="/edocuserve/assets/images/pup-logo.png">
+    <link rel="icon" type="image/png" href="<?= $base404 ?>/assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
@@ -89,8 +90,8 @@ http_response_code(404);
 <body>
 
 <nav class="navbar-pup">
-    <img src="/edocuserve/assets/images/pup-logo.png" alt="PUP Logo" onerror="this.style.display='none'">
-    <a href="/edocuserve/" class="brand-text">PUP e-DocuServe<span>Biñan Campus — Online Document Request</span></a>
+    <img src="<?= $base404 ?>/assets/images/pup-logo.png" alt="PUP Logo" onerror="this.style.display='none'">
+    <a href="<?= $base404 ?>/" class="brand-text">PUP e-DocuServe<span>Biñan Campus — Online Document Request</span></a>
 </nav>
 
 <div class="wrapper">
@@ -101,7 +102,7 @@ http_response_code(404);
             The page you are looking for does not exist or has been moved.<br>
             Please check the URL or return to the homepage.
         </div>
-        <a href="/edocuserve/" class="btn-home">
+        <a href="<?= $base404 ?>/" class="btn-home">
             <i class="fas fa-home me-2"></i>Back to Home
         </a>
     </div>

@@ -4,10 +4,8 @@ require_once '../config/db.php';
 require_once "../includes/session_timeout.php";
 require_once 'csrf.php';
 
-if (!isset($_SESSION['admin_id']) || $_SESSION['admin_role'] !== 'superadmin') {
-    header("Location: ../auth/login.php");
-    exit();
-}
+require_once __DIR__ . '/../includes/auth_guard.php';
+requireStaffRole(['superadmin']);
 
 $admin_name  = $_SESSION['admin_name'];
 $success = '';
@@ -22,6 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['action'] === 'add') {
     $last_name  = trim($_POST['last_name'] ?? '');
     $email      = trim($_POST['email'] ?? '');
     $password   = $_POST['password'] ?? '';
+    $role       = in_array($_POST['role'] ?? 'admin', ['admin', 'cashier'], true) ? $_POST['role'] : 'admin';
     $name       = trim("$first_name $last_name");
 
     if (empty($first_name) || empty($last_name) || empty($email) || empty($password)) {
@@ -44,14 +43,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['action'] === 'add') {
         if ($check->fetch()) {
             $error = "An admin with this email already exists.";
         } else {
-            $stmt = $pdo->prepare("INSERT INTO admins (name, email, password, role) VALUES (?, ?, ?, 'admin')");
-            $stmt->execute([$name, $email, password_hash($password, PASSWORD_BCRYPT)]);
+            $stmt = $pdo->prepare("INSERT INTO admins (name, email, password, role) VALUES (?, ?, ?, ?)");
+            $stmt->execute([$name, $email, password_hash($password, PASSWORD_BCRYPT), $role]);
 
-            $pdo->prepare("INSERT INTO system_logs (action, performed_by, performed_by_id, performed_by_role, target)
-                           VALUES (?, ?, ?, ?, ?)")
-                ->execute(["Added new admin account", $admin_name, $_SESSION['admin_id'], $_SESSION['admin_role'], $email]);
+            require_once '../includes/audit_log.php';
+            logSystemAction($pdo, "Added new $role account", $admin_name, $_SESSION['admin_role'], $email);
 
-            $success = "Admin account created successfully.";
+            $success = ucfirst($role) . " account created successfully.";
         }
     }
 }
@@ -59,10 +57,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['action'] === 'add') {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['action'] === 'toggle') {
     $id         = intval($_POST['admin_id']);
     $new_status = $_POST['new_status'];
-    $pdo->prepare("UPDATE admins SET status = ? WHERE id = ? AND role = 'admin'")->execute([$new_status, $id]);
-    $pdo->prepare("INSERT INTO system_logs (action, performed_by, performed_by_id, performed_by_role, target) VALUES (?, ?, ?, ?, ?)")
-        ->execute(["Set admin status to $new_status", $admin_name, $_SESSION['admin_id'], $_SESSION['admin_role'], "Admin ID $id"]);
-    $success = "Admin status updated.";
+    $pdo->prepare("UPDATE admins SET status = ? WHERE id = ? AND role IN ('admin','cashier')")->execute([$new_status, $id]);
+    require_once '../includes/audit_log.php';
+    logSystemAction($pdo, "Updated staff account status to $new_status", $admin_name, $_SESSION['admin_role']);
+    $success = "Staff status updated.";
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['action'] === 'reset_password') {
@@ -77,14 +75,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['action'] === 'reset_passwor
     } elseif (!preg_match('/[0-9]/', $new_pass)) {
         $error = "Password must contain at least 1 number.";
     } else {
-        $pdo->prepare("UPDATE admins SET password = ? WHERE id = ? AND role = 'admin'")->execute([password_hash($new_pass, PASSWORD_BCRYPT), $id]);
-        $pdo->prepare("INSERT INTO system_logs (action, performed_by, performed_by_id, performed_by_role, target) VALUES (?, ?, ?, ?, ?)")
-            ->execute(["Reset admin password", $admin_name, $_SESSION['admin_id'], $_SESSION['admin_role'], "Admin ID $id"]);
-        $success = "Admin password reset successfully.";
+        $pdo->prepare("UPDATE admins SET password = ? WHERE id = ? AND role IN ('admin','cashier')")->execute([password_hash($new_pass, PASSWORD_BCRYPT), $id]);
+        require_once '../includes/audit_log.php';
+        logSystemAction($pdo, "Reset staff account password", $admin_name, $_SESSION['admin_role']);
+        $success = "Staff password reset successfully.";
     }
 }
 
-$admins = $pdo->query("SELECT * FROM admins WHERE role = 'admin' ORDER BY created_at DESC")->fetchAll();
+$admins = $pdo->query("SELECT * FROM admins WHERE role IN ('admin','cashier') ORDER BY created_at DESC")->fetchAll();
 $current_page = 'admins';
 ?>
 <!DOCTYPE html>
@@ -95,8 +93,9 @@ $current_page = 'admins';
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --sa-color: #1a237e; }
+        :root { --pup-red: #6D1A1A; --sa-color: #6D1A1A; }
         body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
         .sidebar { position: fixed; top: 0; left: 0; width: 230px; height: 100vh; background: #0d0d0d; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
         .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 10px; }
@@ -130,7 +129,7 @@ $current_page = 'admins';
         .form-control { font-size: 13px; border: 1px solid #ccc; border-radius: 4px; padding: 7px 10px; }
         .form-control:focus { border-color: var(--sa-color); box-shadow: 0 0 0 2px rgba(26,35,126,0.1); }
         .btn-add { background: var(--sa-color); color: white; border: none; padding: 8px 20px; border-radius: 4px; font-size: 13px; font-weight: 600; cursor: pointer; }
-        .btn-add:hover { background: #283593; }
+        .btn-add:hover { background: #531313; }
         .btn-sm-action { padding: 4px 10px; border-radius: 4px; font-size: 11px; border: none; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; transition: all 0.2s; }
         .btn-disable { background: #e74c3c; color: white; }
         .btn-disable:hover { background: #c0392b; }
@@ -189,11 +188,18 @@ $current_page = 'admins';
                             <label class="form-label">Last Name <span style="color:var(--pup-red);">*</span></label>
                             <input type="text" name="last_name" class="form-control" placeholder="Last Name" required>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-3">
                             <label class="form-label">Email <span style="color:var(--pup-red);">*</span></label>
                             <input type="email" name="email" class="form-control"
                                 placeholder="username@pup.edu.ph" required>
                             <div style="font-size:11px; color:#888; margin-top:2px;">Must end in @pup.edu.ph</div>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Role <span style="color:var(--pup-red);">*</span></label>
+                            <select name="role" class="form-select">
+                                <option value="admin">Registrar Admin</option>
+                                <option value="cashier">Cashier</option>
+                            </select>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Password <span style="color:var(--pup-red);">*</span></label>

@@ -28,6 +28,7 @@ $suffix_options = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     $student_number  = trim($_POST['student_number'] ?? '');
+    $alumni_no_id    = !empty($_POST['alumni_no_id']);
     $email           = trim($_POST['email'] ?? '');
     $confirm_email   = trim($_POST['confirm_email'] ?? '');
     $password        = $_POST['password'] ?? '';
@@ -57,7 +58,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $suffix_final = $suffix_select;
     }
 
-    if (empty($student_number)) {
+    if ($alumni_no_id) {
+        if (empty($year_admitted) || (int)$year_admitted >= 2008) {
+            $errors[] = "Missing Student Number option is only available for Alumni admitted before 2008.";
+        }
+        $student_number = null;
+    } elseif (empty($student_number)) {
         $errors[] = "Student Number is required.";
     } elseif (!preg_match('/^\d{4}-\d{5}-BN-0$/', $student_number)) {
         $errors[] = "Student Number format is invalid. Expected format: YYYY-XXXXX-BN-0 (e.g. 2023-00001-BN-0).";
@@ -125,6 +131,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = "Date of birth is invalid. Please use a 4-digit year.";
         } elseif ($d > new DateTime('today')) {
             $errors[] = "Date of birth cannot be in the future.";
+        } elseif ($d > new DateTime('-15 years')) {
+            $errors[] = "Invalid date of birth. Applicant must be at least 15 years old.";
         } elseif ((int)$d->format('Y') < 1920) {
             $errors[] = "Date of birth year must be 1920 or later.";
         }
@@ -494,15 +502,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <div class="section-header">Account Information</div>
                     <div class="section-body">
 
-                        <!-- Student Number FIRST (per spec) -->
                         <div class="mb-3">
-                            <label for="student_number" class="form-label">Student Number <span class="req">*</span></label>
+                            <label for="student_number" class="form-label">Student Number <span class="req" id="snReqStar">*</span></label>
                             <input type="text" id="student_number" name="student_number" class="form-control"
-                                placeholder="e.g. 2023-00001-BN-0"
+                                placeholder="e.g. 2023-00001-BN-0" maxlength="16"
                                 aria-required="true"
                                 aria-describedby="snHint"
                                 value="<?= htmlspecialchars($_POST['student_number'] ?? '') ?>">
                             <div id="snHint" class="field-hint">Format: YYYY-XXXXX-BN-0</div>
+                            <div class="form-check mt-2">
+                                <input class="form-check-input" type="checkbox" id="alumni_no_id" name="alumni_no_id" value="1"
+                                    <?= !empty($_POST['alumni_no_id']) ? 'checked' : '' ?>>
+                                <label class="form-check-label" for="alumni_no_id" style="font-size:12.5px; color:#555;">
+                                    Alumni admitted before 2008 (No Student Number)
+                                </label>
+                            </div>
                         </div>
 
                         <div class="mb-3">
@@ -618,7 +632,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         <div class="row mb-3">
                             <div class="col-6">
-                                <label class="form-label">Year of Graduation <span class="req">*</span></label>
+                                <label class="form-label">Year of Graduation/Graduated <span class="req">*</span></label>
                                 <select name="date_of_graduation" class="form-select" required>
                                     <option value="">Select year</option>
                                     <?php foreach ($grad_years as $y): ?>
@@ -725,7 +739,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div class="mb-3">
                             <label class="form-label">Date of Birth <span class="req">*</span></label>
                             <input type="date" name="date_of_birth" class="form-control"
-                                min="1920-01-01" max="<?= date('Y-m-d') ?>"
+                                min="1920-01-01" max="<?= date('Y-m-d', strtotime('-15 years')) ?>"
                                 value="<?= htmlspecialchars($_POST['date_of_birth'] ?? '') ?>">
                         </div>
 
@@ -851,6 +865,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (confirmInput) {
         confirmInput.addEventListener('input', checkPasswordComplexity);
+    }
+
+    // Auto-dash formatter for Student Number: YYYY-XXXXX-BN-0
+    const snInput = document.getElementById('student_number');
+    const alumniNoId = document.getElementById('alumni_no_id');
+    const snReqStar = document.getElementById('snReqStar');
+
+    if (snInput) {
+        snInput.addEventListener('input', function (e) {
+            if (e.inputType && e.inputType.startsWith('delete')) return;
+            let raw = snInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+            let formatted = '';
+            if (raw.length > 0) formatted += raw.slice(0, 4);
+            if (raw.length > 4) formatted += '-' + raw.slice(4, 9);
+            if (raw.length > 9) formatted += '-' + raw.slice(9, 11);
+            if (raw.length > 11) formatted += '-' + raw.slice(11, 12);
+            snInput.value = formatted;
+        });
+    }
+
+    function syncAlumniToggle() {
+        if (!alumniNoId || !snInput) return;
+        const checked = alumniNoId.checked;
+        snInput.disabled = checked;
+        if (checked) snInput.value = '';
+        if (snReqStar) snReqStar.style.display = checked ? 'none' : 'inline';
+    }
+    if (alumniNoId) {
+        alumniNoId.addEventListener('change', syncAlumniToggle);
+        syncAlumniToggle();
+    }
+
+    // Prevent double submit with spinner
+    const regForm = document.querySelector('form[method="POST"]');
+    if (regForm) {
+        regForm.addEventListener('submit', function () {
+            const btn = regForm.querySelector('button[type="submit"]');
+            if (btn && !btn.disabled) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Creating Account...';
+            }
+        });
     }
 </script>
 

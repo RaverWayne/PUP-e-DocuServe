@@ -3,9 +3,8 @@ session_start();
 require_once '../config/db.php';
 require_once "../includes/session_timeout.php";
 
-if (!isset($_SESSION['admin_id']) || $_SESSION['admin_role'] !== 'superadmin') {
-    header("Location: ../auth/login.php"); exit();
-}
+require_once __DIR__ . '/../includes/auth_guard.php';
+requireStaffRole(['superadmin']);
 
 $admin_name = $_SESSION['admin_name'];
 
@@ -73,8 +72,9 @@ $current_page = 'feedback';
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --sa-color: #1a237e; }
+        :root { --pup-red: #6D1A1A; --sa-color: #6D1A1A; }
         body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
         .sidebar { position: fixed; top: 0; left: 0; width: 230px; height: 100vh; background: #0d0d0d; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
         .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 10px; }
@@ -106,7 +106,7 @@ $current_page = 'feedback';
         .form-control:focus, .form-select:focus { border-color: var(--sa-color); box-shadow: 0 0 0 2px rgba(26,35,126,0.1); }
         .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
         .btn-filter { background: var(--sa-color); color: white; border: none; padding: 5px 14px; border-radius: 4px; font-size: 12px; cursor: pointer; height: 31px; }
-        .btn-filter:hover { background: #283593; }
+        .btn-filter:hover { background: #531313; }
         .type-tabs { display: flex; gap: 6px; margin-bottom: 16px; }
         .type-tab { padding: 7px 18px; border-radius: 4px; font-size: 13px; font-weight: 600; text-decoration: none; border: 1px solid #ccc; color: #555; background: #f0f0f0; }
         .type-tab.active { background: var(--sa-color); color: white; border-color: var(--sa-color); }

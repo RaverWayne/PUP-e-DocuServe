@@ -4,10 +4,8 @@ require_once '../config/db.php';
 require_once "../includes/session_timeout.php";
 require_once 'csrf.php';
 
-if (!isset($_SESSION['admin_id']) || $_SESSION['admin_role'] !== 'superadmin') {
-    header("Location: ../auth/login.php");
-    exit();
-}
+require_once __DIR__ . '/../includes/auth_guard.php';
+requireStaffRole(['superadmin']);
 
 $admin_name = $_SESSION['admin_name'];
 $success = '';  
@@ -101,8 +99,9 @@ $current_page = 'settings';
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --sa-color: #1a237e; }
+        :root { --pup-red: #6D1A1A; --sa-color: #6D1A1A; }
         body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
         .sidebar { position: fixed; top: 0; left: 0; width: 230px; height: 100vh; background: #0d0d0d; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
         .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 10px; }
@@ -131,7 +130,7 @@ $current_page = 'settings';
         .form-control, .form-select { font-size: 13px; border: 1px solid #ccc; border-radius: 4px; padding: 7px 10px; }
         .form-control:focus, .form-select:focus { border-color: var(--sa-color); box-shadow: 0 0 0 2px rgba(26,35,126,0.1); }
         .btn-save { background: var(--sa-color); color: white; border: none; padding: 10px 32px; border-radius: 4px; font-size: 13px; font-weight: 600; cursor: pointer; }
-        .btn-save:hover { background: #283593; }
+        .btn-save:hover { background: #531313; }
         .maintenance-box { background: #fff3cd; border: 1px solid #ffc107; border-radius: 6px; padding: 14px 16px; margin-bottom: 16px; font-size: 13px; color: #856404; }
         .footer-admin { background: white; border-top: 1px solid #eee; padding: 12px 24px; text-align: center; font-size: 12px; color: #aaa; }    </style>
 </head>
@@ -197,10 +196,6 @@ $current_page = 'settings';
             <div class="section-card">
                 <div class="section-header"><i class="fas fa-globe me-2" style="color:#e67e22;"></i>Landing Page Content</div>
                 <div class="section-body">
-                    <div style="background:#fff8e1; border:1px solid #ffc107; border-left:4px solid #e67e22; border-radius:6px; padding:10px 14px; font-size:12px; color:#856404; margin-bottom:18px;">
-                        <i class="fas fa-bolt me-1"></i>
-                        <strong>Changes here are immediately visible to all public visitors on the homepage — no developer or code changes needed.</strong>
-                    </div>
                     <div class="row g-3">
                         <div class="col-12">
                             <label class="form-label">Hero Tagline <span style="font-weight:400; color:#888;">(shown below the campus name in the header)</span></label>

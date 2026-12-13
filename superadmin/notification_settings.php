@@ -4,10 +4,8 @@ require_once '../config/db.php';
 require_once "../includes/session_timeout.php";
 require_once 'csrf.php';
 
-if (!isset($_SESSION['admin_id']) || $_SESSION['admin_role'] !== 'superadmin') {
-    header("Location: ../auth/login.php");
-    exit();
-}
+require_once __DIR__ . '/../includes/auth_guard.php';
+requireStaffRole(['superadmin']);
 
 $admin_name = $_SESSION['admin_name'];
 $success = '';
@@ -67,8 +65,9 @@ $current_page = 'notifications';
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --sa-color: #1a237e; }
+        :root { --pup-red: #6D1A1A; --sa-color: #6D1A1A; }
         body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
         .sidebar { position: fixed; top: 0; left: 0; width: 230px; height: 100vh; background: #0d0d0d; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
         .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 10px; }
@@ -94,7 +93,7 @@ $current_page = 'notifications';
         .form-control, .form-select { font-size: 13px; border: 1px solid #ccc; border-radius: 4px; padding: 7px 10px; }
         .form-control:focus, .form-select:focus { border-color: var(--sa-color); box-shadow: 0 0 0 2px rgba(26,35,126,0.1); }
         .btn-save { background: var(--sa-color); color: white; border: none; padding: 10px 32px; border-radius: 4px; font-size: 13px; font-weight: 600; cursor: pointer; }
-        .btn-save:hover { background: #283593; }
+        .btn-save:hover { background: #531313; }
         .footer-admin { background: white; border-top: 1px solid #eee; padding: 12px 24px; text-align: center; font-size: 12px; color: #aaa; }
     </style>
 </head>
@@ -109,15 +108,13 @@ $current_page = 'notifications';
         <?php if ($success): ?><div class="alert alert-success py-2 mb-3" style="font-size:13px;"><i class="fas fa-check-circle me-1"></i> <?= htmlspecialchars($success) ?></div><?php endif; ?>
         <?php if ($error): ?><div class="alert alert-danger py-2 mb-3" style="font-size:13px;"><i class="fas fa-exclamation-circle me-1"></i> <?= htmlspecialchars($error) ?></div><?php endif; ?>
 
+        <div class="settings-grid-2">
         <form method="POST">
             <?= csrf_field() ?>
             <input type="hidden" name="section" value="email">
             <div class="section-card">
                 <div class="section-header"><i class="fas fa-envelope me-2" style="color:#3498db;"></i>Email Provider (Brevo API)</div>
                 <div class="section-body">
-                    <div style="font-size:12px; color:#888; margin-bottom:16px; padding:10px 14px; background:#f0f4ff; border-radius:6px; border-left:4px solid #3498db;">
-                        <i class="fas fa-info-circle me-1"></i> Sends email through Brevo HTTPS API. Leave the API key blank to keep the current one. Get a key at Brevo dashboard → SMTP &amp; API → API keys → Generate API key.
-                    </div>
                     <div class="row g-3">
                         <div class="col-md-9">
                             <label class="form-label">Brevo API Key <span style="font-weight:400; color:#888;">(leave blank to keep current)</span></label>
@@ -146,15 +143,13 @@ $current_page = 'notifications';
             </div>
         </form>
 
+        <div class="settings-grid-2">
         <form method="POST">
             <?= csrf_field() ?>
             <input type="hidden" name="section" value="recipients">
             <div class="section-card">
                 <div class="section-header"><i class="fas fa-users me-2" style="color:var(--sa-color);"></i>Admin Notification Recipients</div>
                 <div class="section-body">
-                    <div style="font-size:12px; color:#888; margin-bottom:16px; padding:10px 14px; background:#f0f4ff; border-radius:6px; border-left:4px solid var(--sa-color);">
-                        <i class="fas fa-info-circle me-1"></i> These email addresses receive a notification whenever a student submits a new document request or completes a new registration.
-                    </div>
                     <div class="row g-3">
                         <div class="col-12">
                             <label class="form-label">Recipient Email Addresses</label>
@@ -173,6 +168,7 @@ $current_page = 'notifications';
                 </div>
             </div>
         </form>
+        </div>
     </div>
     <div class="footer-admin">© <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus | PUP e-DocuServe Super Admin</div>
 </div>

@@ -74,16 +74,32 @@ if (!$post_overflow && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['b
     csrf_verify();
     $request_id  = intval($_POST['request_id'] ?? 0);
     $upload_type = $_POST['upload_type'] ?? 'proof'; // 'proof' → bank_slip_path, 'receipt' → receipt_path
+    $payment_ref = trim($_POST['payment_reference'] ?? '');
     $file        = $_FILES['bank_slip'];
-    $allowed     = ['image/jpeg', 'image/jpg', 'image/png'];
+    $allowed     = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
     $ext_check   = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
 
     $stmt = $pdo->prepare("SELECT * FROM requests WHERE id = ? AND user_id = ?");
     $stmt->execute([$request_id, $user_id]);
     $req = $stmt->fetch();
 
+    $detectedMime = (!empty($file['tmp_name']) && is_uploaded_file($file['tmp_name']))
+        ? (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name'])
+        : '';
+
+    $dupRef = false;
+    if (!empty($payment_ref)) {
+        $refChk = $pdo->prepare("SELECT id FROM requests WHERE payment_reference = ? AND id != ?");
+        $refChk->execute([$payment_ref, $request_id]);
+        $dupRef = (bool)$refChk->fetch();
+    }
+
     if (!$req) {
         $upload_error = "Invalid request.";
+    } elseif (empty($payment_ref)) {
+        $upload_error = "Transaction / Reference Number is required.";
+    } elseif ($dupRef) {
+        $upload_error = "This Transaction / Reference Number has already been used on another request.";
     } elseif ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE) {
         $upload_error = "The file is too large. Maximum allowed size is 10MB.";
     } elseif ($file['error'] === UPLOAD_ERR_NO_FILE) {
@@ -92,10 +108,10 @@ if (!$post_overflow && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['b
         $upload_error = "Upload failed. Please try again.";
     } elseif ($file['size'] > $max_size) {
         $upload_error = "The file is too large. Maximum allowed size is 10MB.";
-    } elseif (!in_array($file['type'], $allowed) || !in_array($ext_check, ['jpg', 'jpeg', 'png'])) {
-        $upload_error = "Only JPG and PNG files are allowed.";
-    } elseif (!in_array((new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']), ['image/jpeg', 'image/png'])) {
-        $upload_error = "The uploaded file's content doesn't match a valid image.";
+    } elseif (!in_array($file['type'], $allowed) || !in_array($ext_check, ['jpg', 'jpeg', 'png', 'pdf'])) {
+        $upload_error = "Only JPG, PNG, and PDF files are allowed.";
+    } elseif (!in_array($detectedMime, ['image/jpeg', 'image/png', 'application/pdf'])) {
+        $upload_error = "The uploaded file's content doesn't match a valid JPG, PNG, or PDF.";
     } elseif ($upload_type === 'receipt' && empty($req['bank_slip_path']) && in_array($req['payment_method'], ['GCash', 'Bank Deposit (LandBank)'])) {
         $upload_error = "Please upload your proof of payment first before uploading the receipt.";
     } else {
@@ -110,17 +126,17 @@ if (!$post_overflow && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['b
                     'folder'          => 'edocuserve/slips',
                     'type'            => 'upload',
                     'public_id'       => $publicId,
-                    'resource_type'   => 'image',
-                    'allowed_formats' => ['jpg', 'jpeg', 'png'],
+                    'resource_type'   => 'auto',
+                    'allowed_formats' => ['jpg', 'jpeg', 'png', 'pdf'],
                     'overwrite'       => true,
                 ]);
                 $savedPath = $uploadResult['public_id'];
                 if ($upload_type === 'receipt') {
-                    $pdo->prepare("UPDATE requests SET receipt_path = ?, payment_status = 'Payment Submitted' WHERE id = ? AND user_id = ?")
-                        ->execute([$savedPath, $request_id, $user_id]);
+                    $pdo->prepare("UPDATE requests SET receipt_path = ?, payment_reference = ?, payment_rejected_reason = NULL, payment_status = 'Payment Submitted' WHERE id = ? AND user_id = ?")
+                        ->execute([$savedPath, $payment_ref, $request_id, $user_id]);
                 } else {
-                    $pdo->prepare("UPDATE requests SET bank_slip_path = ? WHERE id = ? AND user_id = ?")
-                        ->execute([$savedPath, $request_id, $user_id]);
+                    $pdo->prepare("UPDATE requests SET bank_slip_path = ?, payment_reference = ?, payment_rejected_reason = NULL, payment_status = 'Payment Submitted' WHERE id = ? AND user_id = ?")
+                        ->execute([$savedPath, $payment_ref, $request_id, $user_id]);
                 }
                 $upload_success = true;
             } catch (\Exception $e) {
@@ -128,21 +144,22 @@ if (!$post_overflow && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['b
                 $upload_error = "Failed to upload. Please try again.";
             }
         } else {
-            $ext      = pathinfo($file['name'], PATHINFO_EXTENSION);
-            $filename = $publicId . '.' . $ext;
-            $dest     = '../assets/uploads/' . $filename;
+            $ext       = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+            $filename  = $publicId . '.' . $ext;
+            $uploadDir = dirname(__DIR__) . '/assets/uploads/';
+            $dest      = $uploadDir . $filename;
 
-            if (!is_dir('../assets/uploads/')) {
-                mkdir('../assets/uploads/', 0755, true);
+            if (!is_dir($uploadDir)) {
+                mkdir($uploadDir, 0755, true);
             }
 
             if (move_uploaded_file($file['tmp_name'], $dest)) {
                 if ($upload_type === 'receipt') {
-                    $pdo->prepare("UPDATE requests SET receipt_path = ?, payment_status = 'Payment Submitted' WHERE id = ? AND user_id = ?")
-                        ->execute([$filename, $request_id, $user_id]);
+                    $pdo->prepare("UPDATE requests SET receipt_path = ?, payment_reference = ?, payment_rejected_reason = NULL, payment_status = 'Payment Submitted' WHERE id = ? AND user_id = ?")
+                        ->execute([$filename, $payment_ref, $request_id, $user_id]);
                 } else {
-                    $pdo->prepare("UPDATE requests SET bank_slip_path = ? WHERE id = ? AND user_id = ?")
-                        ->execute([$filename, $request_id, $user_id]);
+                    $pdo->prepare("UPDATE requests SET bank_slip_path = ?, payment_reference = ?, payment_rejected_reason = NULL, payment_status = 'Payment Submitted' WHERE id = ? AND user_id = ?")
+                        ->execute([$filename, $payment_ref, $request_id, $user_id]);
                 }
                 $upload_success = true;
             } else {
@@ -202,6 +219,7 @@ function statusBadge(string $status) {
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
         :root { --pup-red: #6D1A1A; --pup-gold: #FFD700; }
         body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; min-height: 100vh; display: flex; flex-direction: column; }
@@ -449,14 +467,17 @@ function statusBadge(string $status) {
 </div>
 
 <div class="modal fade" id="detailsModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
-            <div class="modal-header">
-                <h6 class="modal-title"><i class="fas fa-info-circle me-2"></i>Request Details</h6>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            <div class="modal-header" style="background:var(--pup-maroon,#6D1A1A);color:#fff;">
+                <h6 class="modal-title"><i class="fas fa-file-alt me-2"></i>Request Details</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <div class="modal-body" id="detailsContent" style="font-size:13px; padding:0;"></div>
+            <div class="modal-body p-0" id="detailsContent" style="font-size:0.875rem;"></div>
             <div class="modal-footer">
+                <a href="#" id="detailsFormLink" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
+                    <i class="fas fa-print me-1"></i>Request Form / Payment Slip
+                </a>
                 <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
             </div>
         </div>
@@ -476,10 +497,20 @@ function statusBadge(string $status) {
                     <input type="hidden" name="request_id" id="uploadRequestId">
                     <input type="hidden" name="upload_type" id="uploadType" value="proof">
                     <p class="mb-1">Control Number: <strong id="uploadControlNum"></strong></p>
-                    <p class="text-muted mb-3" id="uploadHint" style="font-size:12px;">Upload a clear photo or scanned copy of your file.</p>
-                    <input type="file" name="bank_slip" id="uploadFileInput" class="form-control" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required style="font-size:13px;">
+                    <p class="text-muted mb-3" id="uploadHint" style="font-size:0.8rem;">Upload a clear photo or PDF of your payment proof.</p>
+                    <div class="mb-3">
+                        <label for="uploadRefInput" class="form-label" style="font-size:0.82rem;font-weight:600;">Transaction / Reference No. <span class="text-danger">*</span></label>
+                        <input type="text" name="payment_reference" id="uploadRefInput" class="form-control" placeholder="e.g. GCash Ref / OR No. / Bank Trace No." required style="font-size:0.85rem;">
+                    </div>
+                    <input type="file" name="bank_slip" id="uploadFileInput" class="form-control" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" required style="font-size:0.85rem;">
                     <div id="uploadFileError" class="upload-file-error"></div>
-                    <div style="font-size:11px; color:#888; margin-top:4px;">Accepted: JPG, JPEG, PNG. Max file size: 10MB.</div>
+                    <div style="font-size:0.75rem; color:#64748B; margin-top:0.3rem;">Accepted: JPG, PNG, PDF. Max file size: 10MB.</div>
+                    <div class="upload-progress-wrap" id="uploadProgressWrap">
+                        <div class="d-flex justify-content-between small mb-1"><span>Uploading...</span><span id="uploadProgressText">0%</span></div>
+                        <div class="progress" style="height:0.5rem;">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated" id="uploadProgressBar" role="progressbar" style="width:0%;background:var(--pup-maroon,#6D1A1A);" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                        </div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -522,7 +553,9 @@ function statusBadge(string $status) {
     </div>
 </div>
 
+<?php include __DIR__ . '/../includes/preview_modal.php'; ?>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/ui.js"></script>
 <script>
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // keep in sync with $max_size in PHP
 
@@ -553,32 +586,68 @@ function openDetails(req) {
         'Payment Submitted': '<span class="badge" style="background:#e67e22;color:#fff;"><i class="fas fa-clock me-1"></i>Submitted</span>',
         'Payment Verified':  '<span class="badge bg-success">✔ Verified</span>'
     };
-    let html = '<table style="width:100%;font-size:13px;border-collapse:collapse;">';
-    html += row('Control Number', '<strong>' + esc(req.control_number) + '</strong>');
-    html += row('Request Status', statusMap[req.request_status] || esc(req.request_status));
-    html += row('Payment Status', payMap[req.payment_status] || esc(req.payment_status));
-    html += row('Payment Method', esc(req.payment_method || '-'));
+
+    const formLink = document.getElementById('detailsFormLink');
+    if (formLink) formLink.href = 'request_form.php?id=' + encodeURIComponent(req.id);
+
+    // Visual Request Tracker (ODRS-inspired stages + e-DocuServe status)
+    let trackerHtml = '';
+    if (req.request_status === 'Cancelled') {
+        trackerHtml = '<div class="alert alert-danger m-3 mb-0 py-2 small"><i class="fas fa-ban me-1"></i><strong>Cancelled</strong> — This request is closed.</div>';
+    } else {
+        const steps = ['Submitted', 'Being Processed', 'Ready for Pickup', 'Claimed'];
+        const curIdx = Math.max(0, steps.indexOf(req.request_status));
+        trackerHtml = '<div class="p-3 border-bottom" style="background:#FAF8F5;"><ol class="req-tracker">';
+        steps.forEach((lbl, idx) => {
+            const cls = idx < curIdx ? 'is-done' : (idx === curIdx ? 'is-current' : '');
+            const sub = idx < curIdx ? fmtDate(req.date_filed) : (idx === curIdx ? 'In progress' : 'Pending');
+            const circle = idx < curIdx ? '<i class="fas fa-check"></i>' : (idx + 1);
+            trackerHtml += `<li class="req-tracker-step ${cls}" ${idx === curIdx ? 'aria-current="step"' : ''}>
+                <span class="req-tracker-circle">${circle}</span>
+                <span class="req-tracker-label">${esc(lbl)}</span>
+                <span class="req-tracker-sub">${esc(sub)}</span>
+            </li>`;
+        });
+        trackerHtml += '</ol>';
+        if (req.tentative_release_date) {
+            trackerHtml += `<div class="p-2 rounded text-center small mt-2" style="background:#FBF3DC;color:#2B2523;">
+                <i class="fas fa-calendar-check me-1"></i>Expected release: <strong>${fmtDate(req.tentative_release_date)}</strong>
+            </div>`;
+        }
+        trackerHtml += '</div>';
+    }
+
+    let html = trackerHtml;
+    html += '<div class="p-3">';
+    html += '<div class="row g-2 mb-3 p-2 rounded border" style="background:#fff;">';
+    html += `<div class="col-sm-4"><div class="text-muted" style="font-size:0.72rem;text-transform:uppercase;">Control Number</div><div class="fw-bold">${esc(req.control_number)}</div></div>`;
+    html += `<div class="col-sm-4"><div class="text-muted" style="font-size:0.72rem;text-transform:uppercase;">Request Status</div><div>${statusMap[req.request_status] || esc(req.request_status)}</div></div>`;
+    html += `<div class="col-sm-4"><div class="text-muted" style="font-size:0.72rem;text-transform:uppercase;">Payment Status</div><div>${payMap[req.payment_status] || esc(req.payment_status)}</div></div>`;
+    html += '</div>';
+
+    html += '<table style="width:100%;font-size:0.85rem;border-collapse:collapse;">';
+    html += row('Documents', esc(req.documents || '-'));
+    html += row('Payment Method', esc(req.payment_method || '-') + (req.payment_reference ? ' &nbsp;<code>' + esc(req.payment_reference) + '</code>' : ''));
+    if (req.cashier_verified_at) {
+        html += row('Cashier Verification', '<span class="text-success fw-semibold"><i class="fas fa-check-circle me-1"></i>Verified</span>' + (req.cashier_or_number ? ' (OR #' + esc(req.cashier_or_number) + ')' : ''));
+    }
     html += row('Purpose', esc(req.purpose));
-    if (req.school_year) html += row('Academic Year', 'A.Y. ' + esc(req.school_year));
-    if (req.term)        html += row('Term', esc(req.term));
-    html += row('Total Amount', '₱ ' + (parseFloat(req.total_amount) || 0).toFixed(2));
+    if (req.school_year || req.term) html += row('Academic Year / Term', (req.school_year ? 'A.Y. ' + esc(req.school_year) : '') + (req.term ? ' • ' + esc(req.term) : ''));
+    html += row('Total Amount', '<strong>₱ ' + (parseFloat(req.total_amount) || 0).toFixed(2) + '</strong>');
     html += row('Date Filed', fmtDate(req.date_filed));
     html += row('Date Verified', fmtDate(req.date_verified));
-    html += row('Tentative Release', fmtDate(req.tentative_release_date));
-    // Proof of payment link
-    html += '<tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:9px 16px;font-weight:600;color:#555;width:160px;background:#fafafa;">Proof of Payment:</td><td style="padding:9px 16px;color:#333;" id="slipCell">';
-    if (req.bank_slip_path) {
-        html += '<span style="color:#aaa;font-size:11px;"><i class="fas fa-spinner fa-spin me-1"></i>Loading…</span>';
-    } else { html += '-'; }
+    html += '<tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:8px 12px;font-weight:600;color:#555;width:160px;background:#fafafa;">Proof of Payment:</td><td style="padding:8px 12px;color:#333;" id="slipCell">';
+    html += req.bank_slip_path ? '<span style="color:#aaa;font-size:11px;"><i class="fas fa-spinner fa-spin me-1"></i>Loading…</span>' : '-';
     html += '</td></tr>';
-    // Official receipt link
-    html += '<tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:9px 16px;font-weight:600;color:#555;width:160px;background:#fafafa;">Official Receipt:</td><td style="padding:9px 16px;color:#333;" id="receiptCell">';
-    if (req.receipt_path) {
-        html += '<span style="color:#aaa;font-size:11px;"><i class="fas fa-spinner fa-spin me-1"></i>Loading…</span>';
-    } else { html += '-'; }
+    html += '<tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:8px 12px;font-weight:600;color:#555;width:160px;background:#fafafa;">Official Receipt:</td><td style="padding:8px 12px;color:#333;" id="receiptCell">';
+    html += req.receipt_path ? '<span style="color:#aaa;font-size:11px;"><i class="fas fa-spinner fa-spin me-1"></i>Loading…</span>' : '-';
     html += '</td></tr>';
-    html += row('Admin Notes', req.admin_notes ? esc(req.admin_notes) : '<span style="color:#aaa;">None</span>');
-    html += '</table>';
+    html += row('Requirements', req.custom_requirements ? esc(req.custom_requirements) : '<span style="color:#888;">No additional requirements</span>');
+    html += row('Admin Notes', req.admin_notes ? esc(req.admin_notes) : '<span style="color:#888;">None</span>');
+    if (req.payment_rejected_reason) {
+        html += row('Payment Notice', '<span class="text-danger">' + esc(req.payment_rejected_reason) + '</span>');
+    }
+    html += '</table></div>';
     document.getElementById('detailsContent').innerHTML = html;
     const modal = new bootstrap.Modal(document.getElementById('detailsModal'));
     modal.show();
@@ -589,7 +658,7 @@ function openDetails(req) {
             .then(data => {
                 const cell = document.getElementById('slipCell');
                 if (cell) cell.innerHTML = data.url
-                    ? '<a href="' + esc(data.url) + '" target="_blank" rel="noopener" class="btn-view"><i class="fas fa-eye me-1"></i>View Proof</a>'
+                    ? '<button type="button" class="btn-view" onclick="openUnifiedPreview(\'' + esc(data.url) + '\', \'Proof of Payment\')"><i class="fas fa-eye me-1"></i>View Proof</button>'
                     : '<span style="color:#aaa;font-size:11px;">Unavailable</span>';
             })
             .catch(() => { const c = document.getElementById('slipCell'); if(c) c.innerHTML='<span style="color:#aaa;font-size:11px;">Could not load</span>'; });
@@ -600,7 +669,7 @@ function openDetails(req) {
             .then(data => {
                 const cell = document.getElementById('receiptCell');
                 if (cell) cell.innerHTML = data.url
-                    ? '<a href="' + esc(data.url) + '" target="_blank" rel="noopener" class="btn-view"><i class="fas fa-eye me-1"></i>View Receipt</a>'
+                    ? '<button type="button" class="btn-view" onclick="openUnifiedPreview(\'' + esc(data.url) + '\', \'Official Receipt\')"><i class="fas fa-eye me-1"></i>View Receipt</button>'
                     : '<span style="color:#aaa;font-size:11px;">Unavailable</span>';
             })
             .catch(() => { const c = document.getElementById('receiptCell'); if(c) c.innerHTML='<span style="color:#aaa;font-size:11px;">Could not load</span>'; });
@@ -631,7 +700,7 @@ function checkUploadFile() {
     const f = uploadInput.files[0];
     if (!f) return '';
     if (f.size > MAX_UPLOAD_BYTES) return 'The file is too large. Maximum allowed size is 10MB.';
-    if (!/\.(jpe?g|png)$/i.test(f.name)) return 'Only JPG and PNG files are allowed.';
+    if (!/\.(jpe?g|png|pdf)$/i.test(f.name)) return 'Only JPG, PNG, and PDF files are allowed.';
     return '';
 }
 
@@ -646,13 +715,18 @@ uploadInput.addEventListener('change', function () {
 });
 
 uploadForm.addEventListener('submit', function (e) {
+    e.preventDefault();
     const err = checkUploadFile();
     if (err) {
-        e.preventDefault();
         showUploadError(err);
         return;
     }
-    uploadSubmit.disabled = true; // avoid double submit
+    if (window.submitFormWithProgress) {
+        window.submitFormWithProgress(uploadForm, 'uploadProgressWrap', 'uploadProgressBar', 'uploadProgressText', uploadSubmit);
+    } else {
+        uploadSubmit.disabled = true;
+        uploadForm.submit();
+    }
 });
 
 function openUpload(reqId, controlNum, uploadType, title) {
@@ -691,9 +765,10 @@ function openStatusFlow() {
                 <p style="color:#666; margin-bottom:16px;">Your request moves through these stages:</p>
                 <?php
                 $flow = [
-                    ['Submitted',        'secondary', 'Your request has been received and is waiting for payment verification.'],
-                    ['Being Processed',  'primary',   'Payment is verified. The Registrar is preparing your document.'],
-                    ['Ready for Pickup', 'success',   'Your document is ready. Visit the Registrar\'s Office with a valid ID and your control number.'],
+                    ['Submitted',        'secondary', 'Request received. Upload your payment proof + reference number (or pay at Cashier).'],
+                    ['Cashier Review',   'warning',   'Cashier verifies your payment/OR and attaches the Cashier receipt for Registrar cross-check.'],
+                    ['Being Processed',  'primary',   'Registrar confirmed payment match and is preparing your document.'],
+                    ['Ready for Pickup', 'success',   'Document is ready. Visit the Registrar\'s Office with a valid ID and your control number.'],
                     ['Claimed',          'dark',      'You have claimed your document. The request is complete.'],
                 ];
                 foreach ($flow as $i => [$label, $cls, $desc]):

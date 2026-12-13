@@ -9,7 +9,8 @@ if (isset($_SESSION['user_id'])) {
 }
 if (isset($_SESSION['admin_id'])) {
     $role = $_SESSION['admin_role'];
-    header("Location: ../" . ($role === 'superadmin' ? 'superadmin' : 'admin') . "/index.php");
+    $roleDir = match($role) { 'superadmin' => 'superadmin', 'cashier' => 'cashier', default => 'admin' };
+    header("Location: ../" . $roleDir . "/index.php");
     exit();
 }
 
@@ -137,7 +138,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['admin_name']    = $admin['name'];
                     $_SESSION['admin_role']    = $admin['role'];
                     $_SESSION['last_activity'] = time();
-                    header("Location: ../" . ($admin['role'] === 'superadmin' ? 'superadmin' : 'admin') . "/index.php");
+                    $roleDir = match($admin['role']) { 'superadmin' => 'superadmin', 'cashier' => 'cashier', default => 'admin' };
+                    header("Location: ../" . $roleDir . "/index.php");
                     exit();
                 }
 
