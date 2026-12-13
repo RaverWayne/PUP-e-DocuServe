@@ -44,40 +44,15 @@ $current_page = 'notifications';
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
         :root { --pup-red: #6D1A1A; }
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
-        .sidebar { position: fixed; top: 0; left: 0; width: 220px; height: 100vh; background: #1a1a1a; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
-        .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #333; display: flex; align-items: center; gap: 10px; }
-        .sidebar-brand img { height: 36px; }
-        .sidebar-brand-text { font-size: 12px; font-weight: 700; line-height: 1.3; color: white; }
-        .sidebar-brand-text span { display: block; font-size: 10px; font-weight: 400; opacity: 0.7; }
-        .sidebar-role { padding: 10px 16px; background: var(--pup-red); font-size: 11px; font-weight: 600; text-transform: uppercase; }
-        .sidebar-nav { flex: 1; padding: 10px 0; }
-        .sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 10px 16px; color: #ccc; text-decoration: none; font-size: 13px; transition: all 0.2s; }
-        .sidebar-nav a:hover { background: #2a2a2a; color: white; }
-        .sidebar-nav a.active { background: var(--pup-red); color: white; }
-        .sidebar-nav a i { width: 16px; text-align: center; }
-        .sidebar-nav .nav-section { padding: 8px 16px 4px; font-size: 10px; color: #666; text-transform: uppercase; letter-spacing: 1px; }
-        .sidebar-footer { padding: 12px 16px; border-top: 1px solid #333; }
-        .main-content { margin-left: 220px; min-height: 100vh; display: flex; flex-direction: column; }
-        .topbar { background: white; border-bottom: 1px solid #ddd; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 99; }
-        .topbar-title { font-size: 15px; font-weight: 700; color: #333; }
-        .page-content { padding: 24px; flex: 1; max-width: 780px; }
-        .section-card { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px; }
-        .section-header { background: #f5f5f5; padding: 12px 18px; font-weight: 700; font-size: 13px; color: #333; border-bottom: 1px solid #eee; }
-        .section-body { padding: 20px; }
-        .form-label { font-size: 12px; font-weight: 600; color: #555; margin-bottom: 3px; }
-        .form-control, .form-select { font-size: 13px; border: 1px solid #ccc; border-radius: 4px; padding: 7px 10px; }
-        .form-control:focus, .form-select:focus { border-color: var(--pup-red); box-shadow: 0 0 0 2px rgba(139,0,0,0.1); }
-        .btn-save { background: var(--pup-red); color: white; border: none; padding: 10px 32px; border-radius: 4px; font-size: 13px; font-weight: 600; cursor: pointer; }
-        .btn-save:hover { background: #8B2020; }
-        .footer-admin { background: white; border-top: 1px solid #eee; padding: 12px 24px; text-align: center; font-size: 12px; color: #aaa; }
+        /* Page-specific: constrain content width on this settings page */
+        .page-content { max-width: 48.75rem; }
     </style>
 </head>
-<body>
+<body class="app-shell">
 <?php include 'sidebar.php'; ?>
 <div class="main-content">
     <div class="topbar">
-        <div class="topbar-title"><i class="fas fa-bell me-2" style="color:var(--pup-red);"></i>Notification Settings</div>
+        <div class="topbar-title"><i class="fas fa-bell me-2" style="color:var(--pup-maroon);"></i>Notification Settings</div>
         <?php $account_href = 'account_settings.php'; include __DIR__ . '/../includes/admin_topbar.php'; ?>
     </div>
     <div class="page-content">
@@ -87,9 +62,9 @@ $current_page = 'notifications';
         <form method="POST">
             <?= csrf_field() ?>
             <div class="section-card">
-                <div class="section-header"><i class="fas fa-users me-2" style="color:var(--pup-red);"></i>Admin Notification Recipients</div>
+                <div class="section-header"><i class="fas fa-users me-2" style="color:var(--pup-maroon);"></i>Admin Notification Recipients</div>
                 <div class="section-body">
-                    <div style="font-size:12px; color:#888; margin-bottom:16px; padding:10px 14px; background:#f0f4ff; border-radius:6px; border-left:4px solid var(--pup-red);">
+                    <div style="font-size:0.75rem; color:var(--text-muted); margin-bottom:1rem; padding:0.625rem 0.875rem; background:var(--pup-gold-50); border-radius:var(--radius-control); border-left:0.25rem solid var(--pup-maroon);">
                         <i class="fas fa-info-circle me-1"></i> These email addresses receive a notification whenever a student submits a new document request.
                     </div>
                     <div class="row g-3">

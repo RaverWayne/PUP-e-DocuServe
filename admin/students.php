@@ -165,60 +165,23 @@ $years   = $pdo->query("SELECT DISTINCT year_admitted FROM users WHERE year_admi
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
         :root { --pup-red: #6D1A1A; }
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
-        .sidebar { position: fixed; top: 0; left: 0; width: 220px; height: 100vh; background: #1a1a1a; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
-        .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #333; display: flex; align-items: center; gap: 10px; }
-        .sidebar-brand img { height: 36px; }
-        .sidebar-brand-text { font-size: 12px; font-weight: 700; line-height: 1.3; color: white; }
-        .sidebar-brand-text span { display: block; font-size: 10px; font-weight: 400; opacity: 0.7; }
-        .sidebar-role { padding: 10px 16px; background: var(--pup-red); font-size: 11px; font-weight: 600; text-transform: uppercase; }
-        .sidebar-nav { flex: 1; padding: 10px 0; }
-        .sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 10px 16px; color: #ccc; text-decoration: none; font-size: 13px; transition: all 0.2s; }
-        .sidebar-nav a:hover { background: #2a2a2a; color: white; }
-        .sidebar-nav a.active { background: var(--pup-red); color: white; }
-        .sidebar-nav a i { width: 16px; text-align: center; }
-        .sidebar-nav .nav-section { padding: 8px 16px 4px; font-size: 10px; color: #666; text-transform: uppercase; letter-spacing: 1px; }
-        .sidebar-footer { padding: 12px 16px; border-top: 1px solid #333; font-size: 12px; color: #888; }
-        .sidebar-footer a { color: #f66; text-decoration: none; }
-        .main-content { margin-left: 220px; min-height: 100vh; display: flex; flex-direction: column; }
-        .topbar { background: white; border-bottom: 1px solid #ddd; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 99; }
-        .topbar-title { font-size: 15px; font-weight: 700; color: #333; }
-        .topbar-user { font-size: 12px; color: #666; }
-        .topbar-user strong { color: var(--pup-red); }
-        .page-content { padding: 24px; flex: 1; }
-        .section-card { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
-        .section-header { background: #f5f5f5; padding: 12px 18px; font-weight: 700; font-size: 13px; color: #333; border-bottom: 1px solid #eee; }
-        .filter-bar { padding: 12px 18px; background: #fafafa; border-bottom: 1px solid #eee; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-        .filter-bar select, .filter-bar input { font-size: 12px; padding: 5px 8px; border: 1px solid #ccc; border-radius: 4px; }
-        .filter-bar select:focus, .filter-bar input:focus { outline: none; border-color: var(--pup-red); }
-        .filter-bar button { background: var(--pup-red); color: white; border: none; padding: 5px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; }
-        .filter-bar a.clear { font-size: 12px; color: #888; text-decoration: none; padding: 5px 8px; }
-        .filter-bar a.clear:hover { color: var(--pup-red); }
-        .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        .data-table thead tr { background: #f8f8f8; }
-        .data-table th { padding: 9px 12px; font-weight: 600; color: #555; border-bottom: 1px solid #eee; font-size: 12px; }
-        .data-table td { padding: 8px 12px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
-        .data-table tbody tr:hover { background: #fafafa; }
-        .btn-sm-action { padding: 3px 10px; border-radius: 4px; font-size: 11px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; transition: all 0.2s; }
-        .btn-disable { background: #e74c3c; color: white; }
-        .btn-disable:hover { background: #c0392b; }
-        .btn-enable  { background: #27ae60; color: white; }
-        .btn-enable:hover  { background: #219a52; }
-        .btn-reset   { background: #f39c12; color: white; }
-        .btn-reset:hover   { background: #d68910; }
-        .footer-admin { background: white; border-top: 1px solid #eee; padding: 12px 24px; text-align: center; font-size: 12px; color: #aaa; }
-        .vs-pending  { background: #f39c12; color: white; }
-        .vs-active   { background: #27ae60; color: white; }
-        .vs-rejected { background: #e74c3c; color: white; }
+        /* Page-specific: verification status badge colors */
+        .vs-pending  { background: var(--pup-gold); color: var(--text); }
+        .vs-active   { background: var(--status-success); color: white; }
+        .vs-rejected { background: var(--status-danger); color: white; }
+        /* Page-specific: small action button variants */
+        .btn-disable { background: var(--status-danger); color: white; }
+        .btn-enable  { background: var(--status-success); color: white; }
+        .btn-reset   { background: var(--pup-gold); color: var(--text); }
     </style>
 </head>
-<body>
+<body class="app-shell">
 
 <?php $current_page = 'students'; include 'sidebar.php'; ?>
 
 <div class="main-content">
     <div class="topbar">
-        <div class="topbar-title"><i class="fas fa-users me-2" style="color:var(--pup-red);"></i>Students</div>
+        <div class="topbar-title"><i class="fas fa-users me-2" style="color:var(--pup-maroon);"></i>Students</div>
         <?php $account_href = 'account_settings.php'; include __DIR__ . '/../includes/admin_topbar.php'; ?>
     </div>
 
@@ -233,7 +196,7 @@ $years   = $pdo->query("SELECT DISTINCT year_admitted FROM users WHERE year_admi
 
         <div class="section-card">
             <div class="section-header">
-                <i class="fas fa-users me-2" style="color:var(--pup-red);"></i>Registered Students
+                <i class="fas fa-users me-2" style="color:var(--pup-maroon);"></i>Registered Students
                 <span style="font-weight:400; font-size:12px; color:#888; margin-left:6px;">(<?= count($students) ?> records)</span>
             </div>
 
@@ -368,7 +331,7 @@ $years   = $pdo->query("SELECT DISTINCT year_admitted FROM users WHERE year_admi
 <div class="modal fade" id="studentProfileModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
-            <div class="modal-header" style="background:var(--pup-red); color:white;">
+            <div class="modal-header" style="background:var(--pup-maroon); color:white;">
                 <h6 class="modal-title"><i class="fas fa-user me-2"></i>Student Profile</h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" style="filter:invert(1);"></button>
             </div>
@@ -383,22 +346,22 @@ $years   = $pdo->query("SELECT DISTINCT year_admitted FROM users WHERE year_admi
                     <div style="flex:1;">
                         <div style="font-size:15px; font-weight:700; color:#333;" id="spName"></div>
                         <div style="font-size:12px; color:#888; margin-top:2px;" id="spStudentNum"></div>
-                        <div style="font-size:13px; color:#555; margin-top:6px;" id="spCourse"></div>
+                        <div style="font-size:0.8125rem; color:var(--text-muted); margin-top:0.375rem;" id="spCourse"></div>
                         <div style="font-size:12px; color:#888; margin-top:2px;" id="spEmail"></div>
                         <div style="font-size:12px; color:#888;" id="spMobile"></div>
                     </div>
                 </div>
                 <div style="padding:16px 20px;">
                     <table style="width:100%; font-size:13px; border-collapse:collapse;">
-                        <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555; width:180px;">Date of Birth</td><td id="spDob"></td></tr>
-                        <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">Address</td><td id="spAddress"></td></tr>
-                        <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">Year Admitted</td><td id="spYear"></td></tr>
-                        <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">Year of Graduation</td><td id="spGrad"></td></tr>
-                        <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">Admitted As</td><td id="spAdmitted"></td></tr>
-                        <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">Program Status</td><td id="spProgram"></td></tr>
-                        <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">High School</td><td id="spHS"></td></tr>
-                        <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">Elementary</td><td id="spElem"></td></tr>
-                        <tr><td style="padding:7px 0; font-weight:600; color:#555;">Date Registered</td><td id="spReg"></td></tr>
+                        <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:var(--text-muted); width:180px;">Date of Birth</td><td id="spDob"></td></tr>
+                        <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:var(--text-muted);">Address</td><td id="spAddress"></td></tr>
+                        <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:var(--text-muted);">Year Admitted</td><td id="spYear"></td></tr>
+                        <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:var(--text-muted);">Year of Graduation</td><td id="spGrad"></td></tr>
+                        <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:var(--text-muted);">Admitted As</td><td id="spAdmitted"></td></tr>
+                        <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:var(--text-muted);">Program Status</td><td id="spProgram"></td></tr>
+                        <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:var(--text-muted);">High School</td><td id="spHS"></td></tr>
+                        <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:var(--text-muted);">Elementary</td><td id="spElem"></td></tr>
+                        <tr><td style="padding:7px 0; font-weight:600; color:var(--text-muted);">Date Registered</td><td id="spReg"></td></tr>
                     </table>
                 </div>
             </div>
@@ -412,7 +375,7 @@ $years   = $pdo->query("SELECT DISTINCT year_admitted FROM users WHERE year_admi
 <div class="modal fade" id="studentConfirmModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header" id="studentConfirmHeader" style="background:#e74c3c; color:white;">
+            <div class="modal-header" id="studentConfirmHeader" style="background:var(--status-danger); color:white;">
                 <h6 class="modal-title"><i class="fas fa-exclamation-triangle me-2"></i>Confirm Action</h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" style="filter:invert(1);"></button>
             </div>
@@ -426,7 +389,7 @@ $years   = $pdo->query("SELECT DISTINCT year_admitted FROM users WHERE year_admi
                 <input type="hidden" name="verify_action" id="scVerifyAction">
                 <div class="modal-footer">
                     <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" id="scSubmitBtn" class="btn btn-sm" style="background:#e74c3c; color:white; border:none;">Confirm</button>
+                    <button type="submit" id="scSubmitBtn" class="btn btn-sm" style="background:var(--status-danger); color:white; border:none;">Confirm</button>
                 </div>
             </form>
         </div>
@@ -436,7 +399,7 @@ $years   = $pdo->query("SELECT DISTINCT year_admitted FROM users WHERE year_admi
 <div class="modal fade" id="studentResetModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header" style="background:var(--pup-red); color:white;">
+            <div class="modal-header" style="background:var(--pup-maroon); color:white;">
                 <h6 class="modal-title"><i class="fas fa-key me-2"></i>Reset Student Password</h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" style="filter:invert(1);"></button>
             </div>
@@ -446,7 +409,7 @@ $years   = $pdo->query("SELECT DISTINCT year_admitted FROM users WHERE year_admi
                 <div class="modal-body" style="font-size:13px;">
                     <input type="hidden" name="student_id" id="srStudentId">
                     <p class="mb-3">Resetting password for: <strong id="srStudentName"></strong></p>
-                    <label style="font-size:12px; font-weight:600; color:#555; margin-bottom:3px; display:block;">New Password <span style="color:var(--pup-red);">*</span></label>
+                    <label style="font-size:0.75rem; font-weight:600; color:var(--text-muted); margin-bottom:0.1875rem; display:block;">New Password <span style="color:var(--pup-maroon);">*</span></label>
                     <div style="position:relative;">
                         <input type="password" name="new_password" id="srPass" class="form-control" placeholder="New Password" required autocomplete="new-password">
                         <i class="fas fa-eye" id="srToggle" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;color:#aaa;font-size:13px;"></i>
@@ -460,7 +423,7 @@ $years   = $pdo->query("SELECT DISTINCT year_admitted FROM users WHERE year_admi
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-sm" style="background:var(--pup-red); color:white; border:none;">
+                    <button type="submit" class="btn btn-sm" style="background:var(--pup-maroon); color:white; border:none;">
                         <i class="fas fa-save me-1"></i> Reset Password
                     </button>
                 </div>
@@ -507,11 +470,11 @@ function openStudentConfirm(id, action, name) {
         approve:        'Approve the account of <strong>' + name + '</strong>? They will receive an email notification and will be able to log in.',
         reject:         'Reject the account of <strong>' + name + '</strong>? They will receive an email notification and will not be able to log in.',
     };
-    const colors = { deactivate:'#e74c3c', reactivate:'#27ae60', delete_student:'#8B0000', approve:'#27ae60', reject:'#e74c3c' };
+    const colors = { deactivate:'var(--status-danger)', reactivate:'var(--status-success)', delete_student:'var(--pup-maroon)', approve:'var(--status-success)', reject:'var(--status-danger)' };
     document.getElementById('studentConfirmMsg').innerHTML  = msgs[action] || 'Are you sure?';
-    document.getElementById('studentConfirmHeader').style.background = colors[action] || '#e74c3c';
+    document.getElementById('studentConfirmHeader').style.background = colors[action] || 'var(--status-danger)';
     document.getElementById('scStudentId').value            = id;
-    document.getElementById('scSubmitBtn').style.background = colors[action] || '#e74c3c';
+    document.getElementById('scSubmitBtn').style.background = colors[action] || 'var(--status-danger)';
     // approve/reject use verify_action field; all others use action field
     if (action === 'approve' || action === 'reject') {
         document.getElementById('scVerifyAction').value = action;
@@ -540,9 +503,9 @@ document.getElementById('srToggle')?.addEventListener('click', function() {
 function setSrReq(id, ok) {
     const el = document.getElementById(id); if (!el) return;
     const ic = el.querySelector('i'), sp = el.querySelector('span');
-    el.style.color = ok ? '#27ae60' : '#aaa';
-    if (ic) { ic.className = (ok ? 'fas fa-circle-check' : 'fas fa-circle-xmark') + ' me-1'; ic.style.color = ok ? '#27ae60' : '#aaa'; }
-    if (sp) sp.style.color = ok ? '#27ae60' : '#aaa';
+    el.style.color = ok ? 'var(--status-success)' : '#aaa';
+    if (ic) { ic.className = (ok ? 'fas fa-circle-check' : 'fas fa-circle-xmark') + ' me-1'; ic.style.color = ok ? 'var(--status-success)' : '#aaa'; }
+    if (sp) sp.style.color = ok ? 'var(--status-success)' : '#aaa';
 }
 function checkSrComplexity() {
     const v = document.getElementById('srPass')?.value || '';

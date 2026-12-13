@@ -50,23 +50,23 @@ $recent = $pdo->query("
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: var(--pup-maroon); }
+        :root { --pup-red: #6D1A1A; }
         /* Page-specific summary card color variants */
-        .card-orange { border-left-color: #e67e22; }
-        .card-orange .card-icon { background: #e67e22; }
-        .card-blue { border-left-color: #3498db; }
-        .card-blue .card-icon { background: #3498db; }
-        .card-purple { border-left-color: #8e44ad; }
-        .card-purple .card-icon { background: #8e44ad; }
+        .card-orange { border-left-color: var(--pup-gold); }
+        .card-orange .card-icon { background: var(--pup-gold); }
+        .card-blue { border-left-color: var(--pup-maroon); }
+        .card-blue .card-icon { background: var(--pup-maroon); }
+        .card-purple { border-left-color: var(--text-muted); }
+        .card-purple .card-icon { background: var(--text-muted); }
         .card-dark { border-left-color: var(--text-muted); }
         .card-dark .card-icon { background: var(--text-muted); }
         .card-yellow { border-left-color: var(--pup-gold); }
         .card-yellow .card-icon { background: var(--pup-gold); }
-        .card-teal { border-left-color: #16a085; }
-        .card-teal .card-icon { background: #16a085; }
+        .card-teal { border-left-color: var(--text-muted); }
+        .card-teal .card-icon { background: var(--text-muted); }
     </style>
 </head>
-<body>
+<body class="app-shell">
 
 <?php $current_page = 'dashboard'; include 'sidebar.php'; ?>
 

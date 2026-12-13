@@ -255,78 +255,32 @@ if (isset($_GET['id'])) {
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
         :root { --pup-red: #6D1A1A; }
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
-
-        .sidebar { position: fixed; top: 0; left: 0; width: 220px; height: 100vh; background: #1a1a1a; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
-        .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #333; display: flex; align-items: center; gap: 10px; }
-        .sidebar-brand img { height: 36px; }
-        .sidebar-brand-text { font-size: 12px; font-weight: 700; line-height: 1.3; color: white; }
-        .sidebar-brand-text span { display: block; font-size: 10px; font-weight: 400; opacity: 0.7; }
-        .sidebar-role { padding: 10px 16px; background: var(--pup-red); font-size: 11px; font-weight: 600; text-transform: uppercase; }
-        .sidebar-nav { flex: 1; padding: 10px 0; }
-        .sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 10px 16px; color: #ccc; text-decoration: none; font-size: 13px; transition: all 0.2s; }
-        .sidebar-nav a:hover { background: #2a2a2a; color: white; }
-        .sidebar-nav a.active { background: var(--pup-red); color: white; }
-        .sidebar-nav a i { width: 16px; text-align: center; }
-        .sidebar-nav .nav-section { padding: 8px 16px 4px; font-size: 10px; color: #666; text-transform: uppercase; letter-spacing: 1px; }
-        .sidebar-footer { padding: 12px 16px; border-top: 1px solid #333; font-size: 12px; color: #888; }
-        .sidebar-footer a { color: #f66; text-decoration: none; font-size: 12px; }
-        .walkin-badge { background: #f39c12; color: white; padding: 2px 7px; border-radius: 10px; font-size: 10px; font-weight: 600; }
-
-        .main-content { margin-left: 220px; min-height: 100vh; display: flex; flex-direction: column; }
-        .topbar { background: white; border-bottom: 1px solid #ddd; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 99; }
-        .topbar-title { font-size: 15px; font-weight: 700; color: #333; }
-        .page-content { padding: 24px; flex: 1; }
-
-        .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
-        .filter-select { font-size: 12px; padding: 5px 8px; border: 1px solid #ccc; border-radius: 4px; height: 31px; background: white; color: #555; cursor: pointer; }
-        .filter-select:focus { outline: none; border-color: var(--pup-red); }
-        .filter-select.active { border-color: var(--pup-red); color: #333; font-weight: 600; }
-        .filter-search { font-size: 12px; padding: 5px 10px; border: 1px solid #ccc; border-radius: 4px; width: 200px; height: 31px; }
-        .filter-search:focus { outline: none; border-color: var(--pup-red); }
-        .filter-btn-submit { background: var(--pup-red); color: white; border: none; padding: 5px 12px; border-radius: 4px; cursor: pointer; font-size: 13px; height: 31px; }
-        .filter-btn-submit:hover { background: #8B2020; }
-
-        .section-card { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px; }
-        .section-header { background: #f5f5f5; padding: 12px 18px; font-weight: 700; font-size: 13px; color: #333; border-bottom: 1px solid #eee; }
-
-        .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        .data-table thead tr { background: #f8f8f8; }
-        .data-table th { padding: 9px 14px; font-weight: 600; color: #555; border-bottom: 1px solid #eee; font-size: 12px; }
-        .data-table td { padding: 9px 14px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
-        .data-table tbody tr:hover { background: #fafafa; }
-        .data-table tbody tr:last-child td { border-bottom: none; }
-
-        .btn-sm-action { padding: 4px 10px; border-radius: 4px; font-size: 11px; border: none; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; transition: all 0.2s; }
-        .btn-manage { background: var(--pup-red); color: white; }
-        .btn-manage:hover { background: #8B2020; color: white; }
-
-        .modal-header { background: var(--pup-red); color: white; }
-        .modal-header .btn-close { filter: invert(1); }
-
-        .form-label { font-size: 12px; font-weight: 600; color: #555; margin-bottom: 3px; }
-        .form-control, .form-select { font-size: 13px; border: 1px solid #ccc; border-radius: 4px; padding: 6px 10px; }
-        .form-control:focus, .form-select:focus { border-color: var(--pup-red); box-shadow: 0 0 0 2px rgba(139,0,0,0.1); }
-
-        .detail-row { display: flex; padding: 7px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
+        /* Page-specific: filter bar variants not in theme.css */
+        .filter-select { font-size: 0.75rem; padding: 0.3125rem 0.5rem; border: 1px solid var(--border); border-radius: var(--radius-control); height: 1.9375rem; background: var(--surface-card); color: var(--text-muted); cursor: pointer; }
+        .filter-select:focus { outline: none; border-color: var(--pup-maroon); }
+        .filter-select.active { border-color: var(--pup-maroon); color: var(--text); font-weight: 600; }
+        .filter-search { font-size: 0.75rem; padding: 0.3125rem 0.625rem; border: 1px solid var(--border); border-radius: var(--radius-control); width: 12.5rem; height: 1.9375rem; }
+        .filter-search:focus { outline: none; border-color: var(--pup-maroon); }
+        .filter-btn-submit { background: var(--pup-maroon); color: white; border: none; padding: 0.3125rem 0.75rem; border-radius: var(--radius-control); cursor: pointer; font-size: 0.8125rem; height: 1.9375rem; }
+        .filter-btn-submit:hover { background: var(--pup-maroon-dark); }
+        /* Detail row in manage modal */
+        .detail-row { display: flex; padding: 0.4375rem 0; border-bottom: 1px solid var(--border); font-size: 0.8125rem; }
         .detail-row:last-child { border-bottom: none; }
-        .detail-label { width: 150px; min-width: 150px; font-weight: 600; color: #555; }
-
-        .items-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-        .items-table th { background: #f0f0f0; padding: 6px 10px; font-weight: 600; border: 1px solid #ddd; }
-        .items-table td { padding: 6px 10px; border: 1px solid #eee; }
-        .items-table tfoot td { background: #f8f8f8; font-weight: 700; }
-
-        .footer-admin { background: white; border-top: 1px solid #eee; padding: 12px 24px; text-align: center; font-size: 12px; color: #aaa; }
+        .detail-label { width: 9.375rem; min-width: 9.375rem; font-weight: 600; color: var(--text-muted); }
+        /* Items table in manage modal */
+        .items-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+        .items-table th { background: var(--surface-page); padding: 0.375rem 0.625rem; font-weight: 600; border: 1px solid var(--border); }
+        .items-table td { padding: 0.375rem 0.625rem; border: 1px solid var(--border); }
+        .items-table tfoot td { background: var(--surface-page); font-weight: 700; }
     </style>
 </head>
-<body>
+<body class="app-shell">
 
 <?php $current_page = 'requests'; include 'sidebar.php'; ?>
 
 <div class="main-content">
     <div class="topbar">
-        <div class="topbar-title"><i class="fas fa-file-alt me-2" style="color:var(--pup-red);"></i>Manage Requests</div>
+        <div class="topbar-title"><i class="fas fa-file-alt me-2" style="color:var(--pup-maroon);"></i>Manage Requests</div>
         <?php $account_href = 'account_settings.php'; include __DIR__ . '/../includes/admin_topbar.php'; ?>
     </div>
 
@@ -383,7 +337,7 @@ if (isset($_GET['id'])) {
 
         <div class="section-card">
             <div class="section-header">
-                <i class="fas fa-list me-2" style="color:var(--pup-red);"></i>
+                <i class="fas fa-list me-2" style="color:var(--pup-maroon);"></i>
                 Requests
                 <span style="font-weight:400; font-size:12px; color:#888; margin-left:8px;">(<?= count($requests) ?> records)</span>
             </div>
@@ -497,7 +451,7 @@ if (isset($_GET['id'])) {
                     <input type="hidden" name="request_id" id="mgmt_id">
 
                     <div class="mb-3 p-3" style="background:#fafafa; border-radius:6px; border:1px solid #eee;">
-                        <div style="font-weight:700; margin-bottom:8px; color:var(--pup-red);">Student Information</div>
+                        <div style="font-weight:700; margin-bottom:0.5rem; color:var(--pup-maroon);">Student Information</div>
                         <div class="row g-2">
                             <div class="col-md-6">
                                 <div class="detail-row"><div class="detail-label">Name:</div><div id="mgmt_name"></div></div>
@@ -516,7 +470,7 @@ if (isset($_GET['id'])) {
 
                     <div class="mb-3">
                         <div style="font-weight:700; margin-bottom:6px;">Requested Documents</div>
-                        <div id="mgmt_docs" style="font-size:13px; color:#555;"></div>
+                        <div id="mgmt_docs" style="font-size:0.8125rem; color:var(--text-muted);"></div>
                     </div>
 
                     <div class="mb-3">
@@ -549,7 +503,7 @@ if (isset($_GET['id'])) {
                             </label>
                             <input type="date" name="tentative_release_date" id="mgmt_release" class="form-control">
                             <div style="font-size:11px; color:#888; margin-top:3px;">
-                                Auto-calculated: <strong id="mgmt_release_hint" style="color:#555;">—</strong>
+                                Auto-calculated: <strong id="mgmt_release_hint" style="color:var(--text-muted);">—</strong>
                                 <span style="color:#aaa;">(edit to override)</span>
                             </div>
                         </div>
@@ -558,7 +512,7 @@ if (isset($_GET['id'])) {
                             <input type="text" id="mgmt_total" class="form-control" readonly style="background:#f5f5f5;">
                         </div>
                         <div class="col-12">
-                            <label class="form-label">Reason for Status Change <span style="color:var(--pup-red);">*</span></label>
+                            <label class="form-label">Reason for Status Change <span style="color:var(--pup-maroon);">*</span></label>
                             <input type="text" name="change_reason" id="mgmt_reason" class="form-control" required placeholder="State the reason for this update...">
                         </div>
                         <div class="col-12">
@@ -581,7 +535,7 @@ if (isset($_GET['id'])) {
                 <div class="modal-footer">
                     <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
                     <button type="button" id="btnRequestFeedback" class="btn btn-sm"
-                        style="display:none; background:#f39c12; color:white; border:none;">
+                        style="display:none; background:var(--pup-gold); color:var(--text); border:none;">
                         <i class="fas fa-star me-1"></i> Request Feedback
                     </button>
                     <button type="submit" class="btn btn-sm btn-outline-secondary">
@@ -744,19 +698,19 @@ function renderOneWayActions(req) {
 <div class="modal fade" id="saveConfirmModal" tabindex="-1" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header" style="background:var(--pup-red); color:white;">
+            <div class="modal-header" style="background:var(--pup-maroon); color:white;">
                 <h6 class="modal-title"><i class="fas fa-save me-2"></i>Confirm Update</h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" style="filter:invert(1);"></button>
             </div>
-            <div class="modal-body" style="font-size:13px;">
+            <div class="modal-body" style="font-size:0.8125rem;">
                 <p class="mb-2">Save changes to request <strong id="scControlNum"></strong>?</p>
-                <table style="width:100%; font-size:12px; border-collapse:collapse;">
-                    <tr style="border-bottom:1px solid #f0f0f0;">
-                        <td style="padding:6px 0; font-weight:600; color:#555; width:150px;">Request Status</td>
+                <table style="width:100%; font-size:0.75rem; border-collapse:collapse;">
+                    <tr style="border-bottom:1px solid var(--border);">
+                        <td style="padding:0.375rem 0; font-weight:600; color:var(--text-muted); width:9.375rem;">Request Status</td>
                         <td id="scReqStatus"></td>
                     </tr>
                     <tr>
-                        <td style="padding:6px 0; font-weight:600; color:#555;">Payment Status</td>
+                        <td style="padding:0.375rem 0; font-weight:600; color:var(--text-muted);">Payment Status</td>
                         <td id="scPayStatus"></td>
                     </tr>
                 </table>
@@ -765,7 +719,7 @@ function renderOneWayActions(req) {
                 <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">
                     <i class="fas fa-times me-1"></i> Cancel
                 </button>
-                <button type="button" id="scProceedBtn" class="btn btn-sm" style="background:var(--pup-red); color:white; border:none;">
+                <button type="button" id="scProceedBtn" class="btn btn-sm" style="background:var(--pup-maroon); color:white; border:none;">
                     <i class="fas fa-save me-1"></i> Save Changes
                 </button>
             </div>

@@ -18,11 +18,11 @@ $current_page = $current_page ?? '';
     background: none;
     border: none;
     color: #555;
-    font-size: 18px;
+    font-size: 1.125rem;
     cursor: pointer;
-    padding: 4px 8px;
-    margin-right: 8px;
-    border-radius: 4px;
+    padding: 0.25rem 0.5rem;
+    margin-right: 0.5rem;
+    border-radius: 0.25rem;
     line-height: 1;
 }
 .btn-sidebar-toggle:hover { background: #f0f0f0; }
@@ -42,7 +42,7 @@ $current_page = $current_page ?? '';
     .main-content { margin-left: 0 !important; }
 
     /* Topbar stacks title + toggle nicely */
-    .topbar { padding: 10px 14px; }
+    .topbar { padding: 0.625rem 0.875rem; }
 }
 </style>
 
@@ -73,8 +73,8 @@ $current_page = $current_page ?? '';
         <a href="../auth/logout.php" style="margin-top:4px;"><i class="fas fa-sign-out-alt"></i> Logout</a>
     </nav>
     <div class="sidebar-footer">
-        <div style="font-size:11px; opacity:0.8;">PUP e-DocuServe v1.2</div>
-        <div style="font-size:11px; color:#888;">Biñan Campus</div>
+        <div style="font-size:0.6875rem; opacity:0.8;">PUP e-DocuServe v1.2</div>
+        <div style="font-size:0.6875rem; color:var(--text-muted);">Biñan Campus</div>
     </div>
 </div>
 

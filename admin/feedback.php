@@ -60,57 +60,32 @@ $current_page = 'feedback';
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
         :root { --pup-red: #6D1A1A; }
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
-        .sidebar { position: fixed; top: 0; left: 0; width: 220px; height: 100vh; background: #1a1a1a; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
-        .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #333; display: flex; align-items: center; gap: 10px; }
-        .sidebar-brand img { height: 36px; }
-        .sidebar-brand-text { font-size: 12px; font-weight: 700; line-height: 1.3; color: white; }
-        .sidebar-brand-text span { display: block; font-size: 10px; font-weight: 400; opacity: 0.7; }
-        .sidebar-role { padding: 10px 16px; background: var(--pup-red); font-size: 11px; font-weight: 600; text-transform: uppercase; }
-        .sidebar-nav { flex: 1; padding: 10px 0; }
-        .sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 10px 16px; color: #ccc; text-decoration: none; font-size: 13px; transition: all 0.2s; }
-        .sidebar-nav a:hover { background: #2a2a2a; color: white; }
-        .sidebar-nav a.active { background: var(--pup-red); color: white; }
-        .sidebar-nav a i { width: 16px; text-align: center; }
-        .sidebar-nav .nav-section { padding: 8px 16px 4px; font-size: 10px; color: #666; text-transform: uppercase; letter-spacing: 1px; }
-        .sidebar-footer { padding: 12px 16px; border-top: 1px solid #333; font-size: 12px; color: #888; }
-        .main-content { margin-left: 220px; min-height: 100vh; display: flex; flex-direction: column; }
-        .topbar { background: white; border-bottom: 1px solid #ddd; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 99; }
-        .topbar-title { font-size: 15px; font-weight: 700; color: #333; }
-        .page-content { padding: 24px; flex: 1; }
-        .section-card { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px; }
-        .section-header { background: #f5f5f5; padding: 12px 18px; font-weight: 700; font-size: 13px; color: #333; border-bottom: 1px solid #eee; }
-        .section-body { padding: 18px 20px; }
-        .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        .data-table th { padding: 9px 12px; font-weight: 600; color: #555; border-bottom: 1px solid #eee; background: #f8f8f8; font-size: 12px; }
-        .data-table td { padding: 9px 12px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
-        .data-table tbody tr:hover { background: #fafafa; }
-        .form-control { font-size: 12px; border: 1px solid #ccc; border-radius: 4px; padding: 5px 9px; height: 31px; }
-        .form-control:focus { border-color: var(--pup-red); box-shadow: 0 0 0 2px rgba(109,26,26,0.1); }
-        .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
-        .btn-filter { background: var(--pup-red); color: white; border: none; padding: 5px 14px; border-radius: 4px; font-size: 12px; cursor: pointer; height: 31px; }
-        .btn-filter:hover { background: #8B2020; }
-        .type-tabs { display: flex; gap: 6px; margin-bottom: 16px; }
-        .type-tab { padding: 7px 18px; border-radius: 4px; font-size: 13px; font-weight: 600; text-decoration: none; border: 1px solid #ccc; color: #555; background: #f0f0f0; }
-        .type-tab.active { background: var(--pup-red); color: white; border-color: var(--pup-red); }
-        .stat-cards { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 20px; }
-        .stat-card { flex: 1; min-width: 150px; background: white; border: 1px solid #eee; border-radius: 8px; padding: 16px 20px; text-align: center; }
-        .stat-num { font-size: 28px; font-weight: 700; color: var(--pup-red); }
-        .stat-label { font-size: 12px; color: #888; margin-top: 4px; }
-        .avg-bar { height: 8px; border-radius: 4px; background: #e0e0e0; margin-top: 4px; }
-        .avg-bar-fill { height: 100%; border-radius: 4px; background: var(--pup-red); }
-        .resp-card { background: white; border: 1px solid #eee; border-radius: 6px; padding: 14px 18px; margin-bottom: 10px; }
-        .resp-meta { font-size: 11px; color: #aaa; margin-bottom: 8px; display: flex; gap: 10px; flex-wrap: wrap; }
-        .resp-comment { font-size: 13px; color: #444; font-style: italic; border-left: 3px solid #ddd; padding-left: 10px; margin-top: 6px; }
-        .footer-admin { background: white; border-top: 1px solid #eee; padding: 12px 24px; text-align: center; font-size: 12px; color: #aaa; }
-        @media (max-width: 768px) { .main-content { margin-left: 0 !important; } }
+        /* Page-specific: feedback type tabs */
+        .type-tabs { display: flex; gap: 0.375rem; margin-bottom: 1rem; }
+        .type-tab { padding: 0.4375rem 1.125rem; border-radius: var(--radius-control); font-size: 0.8125rem; font-weight: 600; text-decoration: none; border: 1px solid var(--border); color: var(--text-muted); background: var(--surface-page); }
+        .type-tab.active { background: var(--pup-maroon); color: white; border-color: var(--pup-maroon); }
+        /* Page-specific: stat cards row (feedback page layout differs from theme .stat-card) */
+        .stat-cards { display: flex; gap: 0.875rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+        .stat-cards .stat-card { flex: 1; min-width: 9.375rem; text-align: center; padding: 1rem 1.25rem; }
+        .stat-num { font-size: 1.75rem; font-weight: 700; color: var(--pup-maroon); }
+        .stat-label { font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem; }
+        /* Page-specific: rating bar */
+        .avg-bar { height: 0.5rem; border-radius: 0.25rem; background: var(--border); margin-top: 0.25rem; }
+        .avg-bar-fill { height: 100%; border-radius: 0.25rem; background: var(--pup-maroon); }
+        /* Page-specific: response cards */
+        .resp-card { background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius-control); padding: 0.875rem 1.125rem; margin-bottom: 0.625rem; }
+        .resp-meta { font-size: 0.6875rem; color: var(--text-muted); margin-bottom: 0.5rem; display: flex; gap: 0.625rem; flex-wrap: wrap; }
+        .resp-comment { font-size: 0.8125rem; color: var(--text); font-style: italic; border-left: 0.1875rem solid var(--border); padding-left: 0.625rem; margin-top: 0.375rem; }
+        /* Page-specific: filter button alias */
+        .btn-filter { background: var(--pup-maroon); color: white; border: none; padding: 0.3125rem 0.875rem; border-radius: var(--radius-control); font-size: 0.75rem; cursor: pointer; height: 1.9375rem; }
+        .btn-filter:hover { background: var(--pup-maroon-dark); }
     </style>
 </head>
-<body>
+<body class="app-shell">
 <?php include 'sidebar.php'; ?>
 <div class="main-content">
     <div class="topbar">
-        <div class="topbar-title"><i class="fas fa-star me-2" style="color:var(--pup-red);"></i>Feedback</div>
+        <div class="topbar-title"><i class="fas fa-star me-2" style="color:var(--pup-maroon);"></i>Feedback</div>
         <?php $account_href = 'account_settings.php'; include __DIR__ . '/../includes/admin_topbar.php'; ?>
     </div>
     <div class="page-content">
@@ -152,7 +127,7 @@ $current_page = 'feedback';
 
         <?php if (!empty($averages)): ?>
         <div class="section-card">
-            <div class="section-header"><i class="fas fa-chart-bar me-2" style="color:var(--pup-red);"></i>Average Ratings by Question</div>
+            <div class="section-header"><i class="fas fa-chart-bar me-2" style="color:var(--pup-maroon);"></i>Average Ratings by Question</div>
             <div class="section-body" style="padding:0;">
                 <table class="data-table">
                     <thead><tr><th>#</th><th>Question</th><th style="width:100px;text-align:center;">Average</th><th style="width:150px;">Visual</th><th style="width:80px;text-align:center;">Responses</th></tr></thead>
@@ -161,7 +136,7 @@ $current_page = 'feedback';
                         <tr>
                             <td style="color:#aaa;"><?= $i+1 ?></td>
                             <td><?= htmlspecialchars($avg['question_text']) ?></td>
-                            <td style="text-align:center;font-weight:700;color:var(--pup-red);"><?= number_format($avg['avg_rating'],2) ?></td>
+                            <td style="text-align:center;font-weight:700;color:var(--pup-maroon);"><?= number_format($avg['avg_rating'],2) ?></td>
                             <td><div class="avg-bar"><div class="avg-bar-fill" style="width:<?= ($avg['avg_rating']/5)*100 ?>%"></div></div></td>
                             <td style="text-align:center;color:#888;"><?= (int)$avg['cnt'] ?></td>
                         </tr>
@@ -173,7 +148,7 @@ $current_page = 'feedback';
         <?php endif; ?>
 
         <div class="section-card">
-            <div class="section-header"><i class="fas fa-comments me-2" style="color:var(--pup-red);"></i>Individual Responses
+            <div class="section-header"><i class="fas fa-comments me-2" style="color:var(--pup-maroon);"></i>Individual Responses
                 <span style="font-weight:400;font-size:12px;color:#888;margin-left:8px;">(<?= $total_count ?> total — anonymous)</span>
             </div>
             <div class="section-body">
@@ -191,7 +166,7 @@ $current_page = 'feedback';
                             <?php if (!empty($resp['month_closed'])): ?><span><i class="fas fa-calendar me-1"></i><?= htmlspecialchars($resp['month_closed']) ?></span><?php endif; ?>
                             <?php if (!empty($resp['outcome'])): ?><span><i class="fas fa-tag me-1"></i><?= htmlspecialchars($resp['outcome']) ?></span><?php endif; ?>
                             <?php if (!empty($resp['documents'])): ?><span><i class="fas fa-file-alt me-1"></i><?= htmlspecialchars($resp['documents']) ?></span><?php endif; ?>
-                            <?php if ($resp_avg): ?><span style="color:var(--pup-red);font-weight:600;"><i class="fas fa-star me-1"></i>Avg: <?= $resp_avg ?> / 5</span><?php endif; ?>
+                            <?php if ($resp_avg): ?><span style="color:var(--pup-maroon);font-weight:600;"><i class="fas fa-star me-1"></i>Avg: <?= $resp_avg ?> / 5</span><?php endif; ?>
                         </div>
                         <?php if (!empty($ratings)): ?>
                         <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
