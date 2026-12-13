@@ -6,6 +6,7 @@ require_once '../config/db.php';
 require_once "../includes/session_timeout.php";
 
 require_once __DIR__ . '/../includes/auth_guard.php';
+require_once '../includes/status_badges.php';
 requireStaffRole(['admin']);
 
 // Kept because sidebar.php / admin_topbar.php may read these
@@ -49,146 +50,20 @@ $recent = $pdo->query("
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --pup-gold: #FFD700; }
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
-
-        .sidebar {
-            position: fixed; top: 0; left: 0;
-            width: 220px; height: 100vh;
-            background: #1a1a1a; color: white;
-            display: flex; flex-direction: column;
-            z-index: 100; overflow-y: auto;
-        }
-        .sidebar-brand {
-            padding: 16px 16px 12px;
-            border-bottom: 1px solid #333;
-            display: flex; align-items: center; gap: 10px;
-        }
-        .sidebar-brand img { height: 36px; }
-        .sidebar-brand-text { font-size: 12px; font-weight: 700; line-height: 1.3; color: white; }
-        .sidebar-brand-text span { display: block; font-size: 10px; font-weight: 400; opacity: 0.7; }
-
-        .sidebar-role {
-            padding: 10px 16px;
-            background: var(--pup-red);
-            font-size: 11px; font-weight: 600;
-            text-transform: uppercase; letter-spacing: 0.5px;
-        }
-
-        .sidebar-nav { flex: 1; padding: 10px 0; }
-        .sidebar-nav a {
-            display: flex; align-items: center; gap: 10px;
-            padding: 10px 16px; color: #ccc;
-            text-decoration: none; font-size: 13px;
-            transition: all 0.2s;
-        }
-        .sidebar-nav a:hover { background: #2a2a2a; color: white; }
-        .sidebar-nav a.active { background: var(--pup-red); color: white; }
-        .sidebar-nav a i { width: 16px; text-align: center; }
-
-        .sidebar-nav .nav-section {
-            padding: 8px 16px 4px;
-            font-size: 10px; color: #666;
-            text-transform: uppercase; letter-spacing: 1px;
-        }
-
-        .sidebar-footer {
-            padding: 12px 16px;
-            border-top: 1px solid #333;
-            font-size: 12px; color: #888;
-        }
-        .sidebar-footer a { color: #f66; text-decoration: none; font-size: 12px; }
-        .sidebar-footer a:hover { color: #ff8888; }
-
-        .main-content {
-            margin-left: 220px;
-            min-height: 100vh;
-            display: flex; flex-direction: column;
-        }
-
-        .topbar {
-            background: white; border-bottom: 1px solid #ddd;
-            padding: 10px 24px;
-            display: flex; justify-content: space-between; align-items: center;
-            position: sticky; top: 0; z-index: 99;
-        }
-        .topbar-title { font-size: 15px; font-weight: 700; color: #333; }
-        .topbar-user { font-size: 12px; color: #666; }
-        .topbar-user strong { color: var(--pup-red); }
-
-        .page-content { padding: 24px; flex: 1; }
-
-        .summary-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 16px;
-            margin-bottom: 24px;
-        }
-
-        .summary-card {
-            background: white; border-radius: 8px;
-            padding: 18px 20px;
-            border-left: 4px solid #ddd;
-            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
-            display: flex; align-items: center; gap: 16px;
-        }
-        .summary-card .card-icon {
-            width: 44px; height: 44px; border-radius: 8px;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 18px; color: white; flex-shrink: 0;
-        }
-        .summary-card .card-info { flex: 1; }
-        .summary-card .card-num { font-size: 24px; font-weight: 700; color: #333; line-height: 1; }
-        .summary-card .card-label { font-size: 11px; color: #888; margin-top: 3px; }
-
-        .card-red { border-left-color: var(--pup-red); }
-        .card-red .card-icon { background: var(--pup-red); }
+        :root { --pup-red: var(--pup-maroon); }
+        /* Page-specific summary card color variants */
         .card-orange { border-left-color: #e67e22; }
         .card-orange .card-icon { background: #e67e22; }
         .card-blue { border-left-color: #3498db; }
         .card-blue .card-icon { background: #3498db; }
-        .card-green { border-left-color: #27ae60; }
-        .card-green .card-icon { background: #27ae60; }
         .card-purple { border-left-color: #8e44ad; }
         .card-purple .card-icon { background: #8e44ad; }
-        .card-dark { border-left-color: #555; }
-        .card-dark .card-icon { background: #555; }
-        .card-yellow { border-left-color: #f39c12; }
-        .card-yellow .card-icon { background: #f39c12; }
+        .card-dark { border-left-color: var(--text-muted); }
+        .card-dark .card-icon { background: var(--text-muted); }
+        .card-yellow { border-left-color: var(--pup-gold); }
+        .card-yellow .card-icon { background: var(--pup-gold); }
         .card-teal { border-left-color: #16a085; }
         .card-teal .card-icon { background: #16a085; }
-
-        .section-card { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px; }
-        .section-header { background: #f5f5f5; padding: 12px 18px; font-weight: 700; font-size: 13px; color: #333; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
-
-        .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        .data-table thead tr { background: #f8f8f8; }
-        .data-table th { padding: 9px 14px; font-weight: 600; color: #555; border-bottom: 1px solid #eee; font-size: 12px; text-align: left; }
-        .data-table td { padding: 9px 14px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
-        .data-table tbody tr:hover { background: #fafafa; }
-        .data-table tbody tr:last-child td { border-bottom: none; }
-
-        .badge-status { padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
-
-        .btn-sm-action {
-            padding: 4px 10px; border-radius: 4px; font-size: 11px;
-            border: none; cursor: pointer; text-decoration: none;
-            display: inline-flex; align-items: center; gap: 4px;
-            transition: all 0.2s;
-        }
-        .btn-manage { background: var(--pup-red); color: white; }
-        .btn-manage:hover { background: #8B2020; color: white; }
-        .btn-view { background: #5a9fd4; color: white; }
-        .btn-view:hover { background: #4a8fc4; color: white; }
-
-        .footer-admin {
-            background: white; border-top: 1px solid #eee;
-            padding: 12px 24px; text-align: center;
-            font-size: 12px; color: #aaa;
-        }
-
-        .badge { font-size: 10px; }
-        .walkin-badge { background: #f39c12; color: white; padding: 2px 7px; border-radius: 10px; font-size: 10px; font-weight: 600; }
     </style>
 </head>
 <body>
@@ -288,19 +163,6 @@ $recent = $pdo->query("
                             $student_name = ($r['last_name'] !== null)
                                 ? $r['last_name'] . ', ' . $r['first_name']
                                 : 'Unknown student';
-                            $pmap = [
-                                'Awaiting Payment'  => ['danger', '✗ Unpaid'],
-                                'Payment Submitted' => ['__amber', '<i class="fas fa-clock me-1"></i>Submitted'],
-                                'Payment Verified'  => ['success', '✔ Verified'],
-                            ];
-                            $pb = $pmap[$r['payment_status']] ?? ['secondary', $r['payment_status']];
-                            $smap = [
-                                'Being Processed'  => 'primary',
-                                'Ready for Pickup' => 'success',
-                                'Claimed'          => 'dark',
-                                'Cancelled'        => 'danger',
-                            ];
-                            $sc = $smap[$r['request_status']] ?? null;
                         ?>
                         <tr>
                             <td><strong><?= htmlspecialchars($r['control_number']) ?></strong></td>
@@ -310,23 +172,13 @@ $recent = $pdo->query("
                             </td>
                             <td><?= htmlspecialchars($r['purpose'] ?? '') ?></td>
                             <td>
-                                <?php if ($pb[0] === '__amber'): ?>
-                                    <span class="badge" style="background:#e67e22;color:#fff;"><?= $pb[1] ?></span>
-                                <?php else: ?>
-                                    <span class="badge bg-<?= $pb[0] ?>"><?= htmlspecialchars($pb[1]) ?></span>
-                                <?php endif; ?>
+                                <?= render_payment_badge($r['payment_status']) ?>
                                 <?php if ($r['bank_slip_path'] === 'walkin'): ?>
                                     <span class="walkin-badge">Walk-in</span>
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <?php if ($r['request_status'] === 'Submitted'): ?>
-                                    <span class="badge" style="background:#555;color:#fff;">Submitted</span>
-                                <?php elseif ($sc): ?>
-                                    <span class="badge bg-<?= $sc ?>"><?= htmlspecialchars($r['request_status']) ?></span>
-                                <?php else: ?>
-                                    <span class="badge bg-secondary"><?= htmlspecialchars($r['request_status']) ?></span>
-                                <?php endif; ?>
+                                <?= render_request_status_badge($r['request_status']) ?>
                             </td>
                             <td><?= date('m/d/Y', strtotime($r['date_filed'])) ?></td>
                             <td>

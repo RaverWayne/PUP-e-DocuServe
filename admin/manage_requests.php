@@ -9,6 +9,7 @@ require_once '../includes/purge_stale_requests.php';
 require_once 'csrf.php';
 
 require_once __DIR__ . '/../includes/auth_guard.php';
+require_once '../includes/status_badges.php';
 requireStaffRole(['admin']);
 
 $admin_name = $_SESSION['admin_name'];
@@ -420,28 +421,10 @@ if (isset($_GET['id'])) {
                             </td>
                             <td><?= htmlspecialchars($r['purpose']) ?></td>
                             <td>
-                                <?php
-                                $pmap = ['Awaiting Payment' => ['danger','✗ Unpaid'], 'Payment Submitted' => ['__amber','<i class="fas fa-clock me-1"></i>Submitted'], 'Payment Verified' => ['success','✔ Verified']];
-                                $pb = $pmap[$r['payment_status']] ?? ['secondary', $r['payment_status']];
-                                if ($pb[0] === '__amber') {
-                                    echo '<span class="badge" style="background:#e67e22;color:#fff;">' . $pb[1] . '</span>';
-                                } else {
-                                    echo '<span class="badge bg-' . $pb[0] . '">' . htmlspecialchars($pb[1]) . '</span>';
-                                }
-                                ?>
+                                <?= render_payment_badge($r['payment_status']) ?>
                             </td>
                             <td>
-                                <?php
-                                $smap = ['Being Processed'=>'primary','Ready for Pickup'=>'success','Claimed'=>'dark','Cancelled'=>'danger'];
-                                $sc = $smap[$r['request_status']] ?? null;
-                                ?>
-                                <?php if ($r['request_status'] === 'Submitted'): ?>
-                                    <span class="badge" style="background:#555;color:#fff;">Submitted</span>
-                                <?php elseif ($sc): ?>
-                                    <span class="badge bg-<?= $sc ?>"><?= $r['request_status'] ?></span>
-                                <?php else: ?>
-                                    <span class="badge bg-secondary"><?= htmlspecialchars($r['request_status']) ?></span>
-                                <?php endif; ?>
+                                <?= render_request_status_badge($r['request_status']) ?>
                             </td>
                             <td><?= date('m/d/Y', strtotime($r['date_filed'])) ?></td>
                             <td style="text-align:center; min-width:115px;">

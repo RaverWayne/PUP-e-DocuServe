@@ -9,6 +9,7 @@ require_once '../includes/purge_stale_requests.php';
 require_once 'csrf.php';
 
 require_once __DIR__ . '/../includes/auth_guard.php';
+require_once '../includes/status_badges.php';
 requireStaffRole(['superadmin']);
 
 $admin_name = $_SESSION['admin_name'];
@@ -248,70 +249,20 @@ if (isset($_GET['id'])) {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --sa-color: #6D1A1A; }
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
-
-        .sidebar { position: fixed; top: 0; left: 0; width: 230px; height: 100vh; background: #0d0d0d; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
-        .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 10px; }
-        .sidebar-brand img { height: 36px; }
-        .sidebar-brand-text { font-size: 12px; font-weight: 700; line-height: 1.3; color: white; }
-        .sidebar-brand-text span { display: block; font-size: 10px; font-weight: 400; opacity: 0.7; }
-        .sidebar-role { padding: 10px 16px; background: var(--sa-color); font-size: 11px; font-weight: 600; text-transform: uppercase; }
-        .sidebar-nav { flex: 1; padding: 10px 0; }
-        .sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 9px 16px; color: #bbb; text-decoration: none; font-size: 12px; transition: all 0.2s; }
-        .sidebar-nav a:hover { background: #1a1a1a; color: white; }
-        .sidebar-nav a.active { background: var(--sa-color); color: white; }
-        .sidebar-nav a i { width: 16px; text-align: center; font-size: 12px; }
-        .sidebar-nav .nav-section { padding: 10px 16px 4px; font-size: 10px; color: #555; text-transform: uppercase; letter-spacing: 1px; }
-        .sidebar-footer { padding: 12px 16px; border-top: 1px solid #222; font-size: 12px; color: #777; }
-        .sidebar-footer a { color: #f66; text-decoration: none; font-size: 12px; }
-        .walkin-badge { background: #f39c12; color: white; padding: 2px 7px; border-radius: 10px; font-size: 10px; font-weight: 600; }
-
-        .main-content { margin-left: 230px; min-height: 100vh; display: flex; flex-direction: column; }
-        .topbar { background: white; border-bottom: 1px solid #ddd; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 99; }
-        .topbar-title { font-size: 15px; font-weight: 700; color: #333; }
-        .page-content { padding: 24px; flex: 1; }
-
-        .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
-        .filter-select { font-size: 12px; padding: 5px 8px; border: 1px solid #ccc; border-radius: 4px; height: 31px; background: white; color: #555; cursor: pointer; }
-        .filter-select:focus { outline: none; border-color: var(--sa-color); }
-        .filter-select.active { border-color: var(--sa-color); color: #333; font-weight: 600; }
-        .filter-search { font-size: 12px; padding: 5px 10px; border: 1px solid #ccc; border-radius: 4px; width: 200px; height: 31px; }
-        .filter-search:focus { outline: none; border-color: var(--sa-color); }
-        .filter-btn-submit { background: var(--sa-color); color: white; border: none; padding: 5px 12px; border-radius: 4px; cursor: pointer; font-size: 13px; height: 31px; }
-        .filter-btn-submit:hover { background: #531313; }
-
-        .section-card { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px; }
-        .section-header { background: #f5f5f5; padding: 12px 18px; font-weight: 700; font-size: 13px; color: #333; border-bottom: 1px solid #eee; }
-
-        .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        .data-table thead tr { background: #f8f8f8; }
-        .data-table th { padding: 9px 14px; font-weight: 600; color: #555; border-bottom: 1px solid #eee; font-size: 12px; }
-        .data-table td { padding: 9px 14px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
-        .data-table tbody tr:hover { background: #fafafa; }
-        .data-table tbody tr:last-child td { border-bottom: none; }
-
-        .btn-sm-action { padding: 4px 10px; border-radius: 4px; font-size: 11px; border: none; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; transition: all 0.2s; }
-        .btn-manage { background: var(--sa-color); color: white; }
-        .btn-manage:hover { background: #531313; color: white; }
-
-        .modal-header { background: var(--sa-color); color: white; }
-        .modal-header .btn-close { filter: invert(1); }
-
-        .form-label { font-size: 12px; font-weight: 600; color: #555; margin-bottom: 3px; }
-        .form-control, .form-select { font-size: 13px; border: 1px solid #ccc; border-radius: 4px; padding: 6px 10px; }
-        .form-control:focus, .form-select:focus { border-color: var(--sa-color); box-shadow: 0 0 0 2px rgba(26,35,126,0.1); }
-
-        .detail-row { display: flex; padding: 7px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
+        .filter-select { font-size: 0.75rem; padding: 0.3125rem 0.5rem; border: 1px solid var(--border); border-radius: var(--radius-control); height: 1.9375rem; background: var(--surface-card); color: var(--text-muted); cursor: pointer; }
+        .filter-select:focus { outline: none; border-color: var(--pup-maroon); }
+        .filter-select.active { border-color: var(--pup-maroon); color: var(--text); font-weight: 600; }
+        .filter-search { font-size: 0.75rem; padding: 0.3125rem 0.625rem; border: 1px solid var(--border); border-radius: var(--radius-control); width: 12.5rem; height: 1.9375rem; }
+        .filter-search:focus { outline: none; border-color: var(--pup-maroon); }
+        .filter-btn-submit { background: var(--pup-maroon); color: #fff; border: none; padding: 0.3125rem 0.75rem; border-radius: var(--radius-control); cursor: pointer; font-size: 0.8125rem; height: 1.9375rem; }
+        .filter-btn-submit:hover { background: var(--pup-maroon-dark); }
+        .detail-row { display: flex; padding: 0.4375rem 0; border-bottom: 1px solid #F3EFEA; font-size: 0.8125rem; }
         .detail-row:last-child { border-bottom: none; }
-        .detail-label { width: 150px; min-width: 150px; font-weight: 600; color: #555; }
-
-        .items-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-        .items-table th { background: #f0f0f0; padding: 6px 10px; font-weight: 600; border: 1px solid #ddd; }
-        .items-table td { padding: 6px 10px; border: 1px solid #eee; }
-        .items-table tfoot td { background: #f8f8f8; font-weight: 700; }
-
-        .footer-admin { background: white; border-top: 1px solid #eee; padding: 12px 24px; text-align: center; font-size: 12px; color: #aaa; }
+        .detail-label { width: 9.375rem; min-width: 9.375rem; font-weight: 600; color: var(--text-muted); }
+        .items-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+        .items-table th { background: var(--surface-page); padding: 0.375rem 0.625rem; font-weight: 600; border: 1px solid var(--border); }
+        .items-table td { padding: 0.375rem 0.625rem; border: 1px solid #F3EFEA; }
+        .items-table tfoot td { background: var(--surface-page); font-weight: 700; }
     </style>
 </head>
 <body>
@@ -319,7 +270,7 @@ if (isset($_GET['id'])) {
 <?php $current_page = 'requests'; include 'sidebar.php'; ?>
 <div class="main-content">
     <div class="topbar">
-        <div class="topbar-title"><i class="fas fa-file-alt me-2" style="color:var(--sa-color);"></i>Manage Requests</div>
+        <div class="topbar-title"><i class="fas fa-file-alt me-2" style="color:var(--pup-maroon);"></i>Manage Requests</div>
         <?php $account_href = 'account_settings.php'; include __DIR__ . '/../includes/admin_topbar.php'; ?>
     </div>
 
@@ -376,7 +327,7 @@ if (isset($_GET['id'])) {
 
         <div class="section-card">
             <div class="section-header">
-                <i class="fas fa-list me-2" style="color:var(--sa-color);"></i>
+                <i class="fas fa-list me-2" style="color:var(--pup-maroon);"></i>
                 Requests
                 <span style="font-weight:400; font-size:12px; color:#888; margin-left:8px;">(<?= count($requests) ?> records)</span>
             </div>
@@ -414,28 +365,10 @@ if (isset($_GET['id'])) {
                             </td>
                             <td><?= htmlspecialchars($r['purpose']) ?></td>
                             <td>
-                                <?php
-                                $pmap = ['Awaiting Payment' => ['danger','✗ Unpaid'], 'Payment Submitted' => ['__amber','<i class="fas fa-clock me-1"></i>Submitted'], 'Payment Verified' => ['success','✔ Verified']];
-                                $pb = $pmap[$r['payment_status']] ?? ['secondary', $r['payment_status']];
-                                if ($pb[0] === '__amber') {
-                                    echo '<span class="badge" style="background:#e67e22;color:#fff;">' . $pb[1] . '</span>';
-                                } else {
-                                    echo '<span class="badge bg-' . $pb[0] . '">' . htmlspecialchars($pb[1]) . '</span>';
-                                }
-                                ?>
+                                <?= render_payment_badge($r['payment_status']) ?>
                             </td>
                             <td>
-                                <?php
-                                $smap = ['Being Processed'=>'primary','Ready for Pickup'=>'success','Claimed'=>'dark','Cancelled'=>'danger'];
-                                $sc = $smap[$r['request_status']] ?? null;
-                                ?>
-                                <?php if ($r['request_status'] === 'Submitted'): ?>
-                                    <span class="badge" style="background:#555;color:#fff;">Submitted</span>
-                                <?php elseif ($sc): ?>
-                                    <span class="badge bg-<?= $sc ?>"><?= $r['request_status'] ?></span>
-                                <?php else: ?>
-                                    <span class="badge bg-secondary"><?= htmlspecialchars($r['request_status']) ?></span>
-                                <?php endif; ?>
+                                <?= render_request_status_badge($r['request_status']) ?>
                             </td>
                             <td><?= date('m/d/Y', strtotime($r['date_filed'])) ?></td>
                             <td style="text-align:center; min-width:115px;">
