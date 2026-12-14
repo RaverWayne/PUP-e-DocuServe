@@ -1,8 +1,9 @@
-<?php
+﻿<?php
 session_start();
 require_once '../config/db.php';
 require_once '../includes/slip_url.php';
 require_once 'csrf.php';
+require_once '../includes/status_badges.php';
 
 if (isset($_SESSION['user_id']) && isset($_SESSION['last_activity'])) {
     if (time() - $_SESSION['last_activity'] > 600) {
@@ -192,23 +193,6 @@ $fb_done_ids = array_column($fb_done_stmt->fetchAll(PDO::FETCH_ASSOC), 'request_
 // Check feedback mode — Manual mode hides Give Feedback unless admin triggered it
 $feedback_mode = $pdo->query("SELECT setting_value FROM system_settings WHERE setting_key = 'feedback_mode'")->fetchColumn() ?: 'automatic';
 
-function paymentBadge(string $status) {
-    $map = ['Submitted' => 'secondary', 'Being Processed' => 'primary', 'Ready for Pickup' => 'success', 'Claimed' => 'dark', 'Cancelled' => 'danger'];
-    $color = $map[$status] ?? 'secondary';
-    if ($status === 'Submitted') {
-        return "<span class='badge' style='background:#555;color:#fff;'>" . htmlspecialchars($status) . "</span>";
-    }
-    return "<span class='badge bg-{$color}'>" . htmlspecialchars($status) . "</span>";
-}
-
-function statusBadge(string $status) {
-    if ($status === 'Payment Submitted') {
-        return '<span class="badge" style="background:#e67e22;color:#fff;"><i class="fas fa-clock me-1"></i>Submitted</span>';
-    }
-    $map = ['Awaiting Payment' => ['danger','✗ Unpaid'], 'Payment Verified' => ['success','✔ Verified']];
-    $data = $map[$status] ?? ['secondary', htmlspecialchars($status)];
-    return "<span class='badge bg-{$data[0]}'>" . htmlspecialchars($data[1]) . "</span>";
-}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -221,66 +205,34 @@ function statusBadge(string $status) {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --pup-gold: #FFD700; }
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; min-height: 100vh; display: flex; flex-direction: column; }
-        .navbar-pup { background-color: var(--pup-red); padding: 8px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 6px rgba(0,0,0,0.3); position: sticky; top: 0; z-index: 999; }
-        .navbar-pup .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-        .navbar-pup .brand img { height: 38px; }
-        .navbar-pup .brand-text { color: white; font-size: 13px; font-weight: 600; line-height: 1.3; }
-        .navbar-pup .brand-text span { display: block; font-size: 11px; font-weight: 400; opacity: 0.85; }
-        .dropdown-toggle { background: none; border: none; color: white; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
-        .dropdown-toggle:focus { box-shadow: none; }
-        .tabs-bar { background: white; border-bottom: 1px solid #ddd; padding: 0 20px; }
-        .tabs-bar .nav-tabs { border-bottom: none; }
-        .tabs-bar .nav-link { color: #555; font-size: 13px; padding: 12px 16px; border: none; border-bottom: 3px solid transparent; border-radius: 0; text-decoration: none; display: flex; align-items: center; gap: 6px; }
-        .tabs-bar .nav-link:hover { color: var(--pup-red); }
-        .tabs-bar .nav-link.active { color: var(--pup-red); border-bottom-color: var(--pup-red); font-weight: 600; }
+        :root { --pup-red: #6D1A1A; }
+        body { font-size: 13px; }
         .content-wrapper { width: 100%; max-width: 1100px; margin: 24px auto; padding: 0 16px 40px; flex: 1 0 auto; }
-        .section-card { background: white; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 16px; overflow: hidden; }
-        .section-header { background: #e8e8e8; padding: 10px 16px; font-weight: 600; font-size: 13px; color: #333; border-bottom: 1px solid #ddd; }
-        .advisory-box { background: #ffe8e8; border: 1px solid #f5c0c0; border-radius: 6px; padding: 16px 20px; margin-bottom: 16px; text-align: center; }
-        .advisory-box h6 { color: var(--pup-red); font-weight: 700; font-style: italic; text-transform: uppercase; margin-bottom: 8px; }
-        .advisory-box p { color: #6D1A1A; font-size: 12px; line-height: 1.6; margin: 0; }
+        .section-header { background: #FBF9F6; }
         .requests-table { width: 100%; border-collapse: collapse; font-size: 13px; }
         .requests-table thead tr { background: #f0f0f0; }
         .requests-table th { padding: 9px 12px; font-weight: 600; color: #333; border: 1px solid #ddd; font-size: 12px; }
         .requests-table td { padding: 8px 12px; border: 1px solid #eee; vertical-align: top; }
         .requests-table tbody tr:hover { background: #fafafa; }
-        .control-number { font-weight: 700; color: #333; font-size: 12px; }
-        .date-info { font-size: 11px; color: #888; margin-top: 2px; }
-        .btn-view { background: #5a9fd4; color: white; border: none; padding: 4px 10px; border-radius: 4px; font-size: 11px; cursor: pointer; text-decoration: none; transition: background 0.2s; display: inline-block; }
-        .btn-view:hover { background: #4a8fc4; color: white; }
+        .btn-view { background: var(--pup-maroon); color: white; border: none; padding: 4px 10px; border-radius: 4px; font-size: 11px; cursor: pointer; text-decoration: none; transition: background 0.2s; display: inline-block; }
+        .btn-view:hover { background: var(--pup-maroon-dark); color: white; }
         .btn-action { color: white; border: none; padding: 5px 0; border-radius: 4px; font-size: 11px; cursor: pointer; transition: background 0.2s; width: 115px; display: block; text-align: center; }
         .btn-action.upload { background: var(--pup-red); }
         .btn-action.upload:hover { background: #8B2020; }
         .btn-action.walkin { background: #555; }
         .btn-action.walkin:hover { background: #333; }
-        .btn-action.cancel { background: #c0392b; }
-        .btn-action.cancel:hover { background: #a93226; }
-        .empty-state { text-align: center; padding: 40px; color: #aaa; }
-        .empty-state i { font-size: 40px; margin-bottom: 12px; display: block; }
-        .footer-pup { background: #f8f8f8; border-top: 1px solid #ddd; padding: 12px 20px; text-align: center; font-size: 12px; color: #666; margin-top: auto; }
-        .footer-pup a { color: var(--pup-red); text-decoration: none; }
-        .modal-header { background: var(--pup-red); color: white; }
-        .modal-header .btn-close { filter: invert(1); }
-        .upload-file-error { font-size: 12px; color: #c0392b; margin-top: 6px; display: none; }
+        .btn-action.cancel { background: var(--status-danger); }
+        .btn-action.cancel:hover { background: #8B1A17; }
+        .upload-file-error { font-size: 12px; color: var(--status-danger); margin-top: 6px; display: none; }
 
         @media (max-width: 600px) {
             .requests-table th, .requests-table td { font-size: 12px; padding: 6px 8px; }
             .requests-table { min-width: 520px; }
             .content-wrapper { padding: 0 8px 40px; }
         }
-        .tabs-bar .nav-tabs {
-            overflow-x: auto;
-            flex-wrap: nowrap;
-            -webkit-overflow-scrolling: touch;
-            scrollbar-width: none;
-        }
-        .tabs-bar .nav-tabs::-webkit-scrollbar { display: none; }
-        .tabs-bar .nav-link { white-space: nowrap; }
     </style>
 </head>
-<body>
+<body class="app-shell">
 
 <nav class="navbar-pup">
     <a href="index.php" class="brand">
@@ -369,7 +321,16 @@ function statusBadge(string $status) {
                             <div><strong>Purpose:</strong> <?= htmlspecialchars($req['purpose']) ?></div>
                         </td>
                         <td style="text-align:center; min-width:150px;">
-                            <?= statusBadge($req['request_status']) ?>
+                            <?php
+                            $statusSteps = ['Submitted','Being Processed','Ready for Pickup','Claimed'];
+                            $curIdx = array_search($req['request_status'], $statusSteps);
+                            if ($curIdx === false) $curIdx = 0;
+                            $isCancelledRow = ($req['request_status'] === 'Cancelled');
+                            $segCount = count($statusSteps);
+                            ?>
+                            <div class="req-tracker-compact mb-1"><?php for($si=0;$si<$segCount;$si++): $segCls = $isCancelledRow ? 'is-cancelled' : ($si < $curIdx ? 'is-done' : ''); ?><span class="req-tracker-seg <?= $segCls ?>"></span><?php endfor; ?></div>
+                            <div class="req-tracker-compact-caption">Step <?= $isCancelledRow ? '—' : ($curIdx+1) ?> of <?= $segCount ?></div>
+                            <?= render_request_status_badge($req['request_status']) ?>
                             <button class="btn-view ms-1" style="font-size:11px; background:#888; padding:2px 6px;"
                                 onclick="openStatusFlow()" title="View status flow">?</button>
                             <div class="mt-1">
@@ -383,13 +344,13 @@ function statusBadge(string $status) {
                             <?php if ($show_feedback_btn): ?>
                             <div class="mt-1">
                                 <a href="feedback.php?request_id=<?= (int)$req['id'] ?>"
-                                   class="btn-view" style="font-size:11px; background:#f1b800; color:#333; font-weight:600;">
+                                   class="btn-view" style="font-size:11px; background:var(--pup-gold); color:var(--text); font-weight:600;">
                                     <i class="fas fa-star me-1"></i>Give Feedback
                                 </a>
                             </div>
                             <?php elseif (in_array($req['request_status'], ['Claimed','Cancelled'])
                                           && in_array($req['id'], $fb_done_ids)): ?>
-                            <div style="font-size:11px; color:#27ae60; margin-top:4px;">
+                            <div style="font-size:11px; color:var(--status-success); margin-top:4px;">
                                 <i class="fas fa-check-circle me-1"></i>Feedback submitted
                             </div>
                             <?php endif; ?>
@@ -397,7 +358,9 @@ function statusBadge(string $status) {
                         </td>
                         <td style="text-align:center; min-width:140px;">
                             <div><?= $req['tentative_release_date'] ? date('m/d/Y', strtotime($req['tentative_release_date'])) : '<span style="color:#aaa;">-</span>' ?></div>
-                            <div class="mt-1" style="font-size:12px;">Paid? <?= paymentBadge($req['payment_status']) ?></div>
+                            <div class="mt-1">
+                                Paid? <?= render_payment_badge($req['payment_status']) ?>
+                            </div>
                         </td>
                         <td style="text-align:center; min-width:150px;">
                             <?php
@@ -414,7 +377,7 @@ function statusBadge(string $status) {
                             <?php if ($rstat === 'Cancelled'): ?>
                                 <span style="color:#aaa; font-size:11px;">-</span>
                             <?php elseif ($pstat === 'Payment Verified'): ?>
-                                <span style="font-size:11px; color:#27ae60;"><i class="fas fa-check-circle me-1"></i>Verified</span>
+                                <span style="font-size:11px; color:var(--status-success);"><i class="fas fa-check-circle me-1"></i>Verified</span>
                             <?php elseif ($pstat === 'Payment Submitted'): ?>
                                 <span style="font-size:11px; color:#888;"><i class="fas fa-clock me-1"></i>Awaiting Verification</span>
                             <?php elseif ($isCashier && $pstat === 'Awaiting Payment'): ?>
@@ -439,7 +402,7 @@ function statusBadge(string $status) {
                                             <i class="fas fa-times me-1"></i> Cancel
                                         </button>
                                     <?php else: ?>
-                                        <div style="font-size:11px; color:#27ae60; font-weight:600; margin-bottom:2px;"><i class="fas fa-check me-1"></i>Proof uploaded</div>
+                                        <div style="font-size:11px; color:var(--status-success); font-weight:600; margin-bottom:2px;"><i class="fas fa-check me-1"></i>Proof uploaded</div>
                                         <div style="font-size:11px; color:#888; font-weight:600; margin-bottom:2px;">Step 2 of 2</div>
                                         <button class="btn-action upload"
                                             onclick="openUpload(<?= (int)$req['id'] ?>, '<?= htmlspecialchars($req['control_number']) ?>', 'receipt', 'Upload Official Receipt')">
@@ -574,30 +537,35 @@ function fmtDate(s) {
 }
 
 function openDetails(req) {
-    const statusMap = {
-        'Submitted':        '<span class="badge" style="background:#555;color:#fff;">Submitted</span>',
-        'Being Processed':  '<span class="badge bg-primary">Being Processed</span>',
-        'Ready for Pickup': '<span class="badge bg-success">Ready for Pickup</span>',
-        'Claimed':          '<span class="badge bg-dark">Claimed</span>',
-        'Cancelled':        '<span class="badge bg-danger">Cancelled</span>'
-    };
-    const payMap = {
-        'Awaiting Payment':  '<span class="badge bg-danger">✗ Awaiting Payment</span>',
-        'Payment Submitted': '<span class="badge" style="background:#e67e22;color:#fff;"><i class="fas fa-clock me-1"></i>Submitted</span>',
-        'Payment Verified':  '<span class="badge bg-success">✔ Verified</span>'
-    };
-
     const formLink = document.getElementById('detailsFormLink');
     if (formLink) formLink.href = 'request_form.php?id=' + encodeURIComponent(req.id);
 
     // Visual Request Tracker (ODRS-inspired stages + e-DocuServe status)
     let trackerHtml = '';
+    const steps = ['Submitted', 'Being Processed', 'Ready for Pickup', 'Claimed'];
     if (req.request_status === 'Cancelled') {
-        trackerHtml = '<div class="alert alert-danger m-3 mb-0 py-2 small"><i class="fas fa-ban me-1"></i><strong>Cancelled</strong> — This request is closed.</div>';
+        trackerHtml = '<div class="p-3 border-bottom tint-page"><ol class="req-tracker">';
+        steps.forEach((lbl, idx) => {
+            trackerHtml += `<li class="req-tracker-step is-done">
+                <span class="req-tracker-circle"><i class="fas fa-check"></i></span>
+                <span class="req-tracker-label">${esc(lbl)}</span>
+                <span class="req-tracker-sub">${esc(fmtDate(req.date_filed))}</span>
+            </li>`;
+        });
+        trackerHtml += `<li class="req-tracker-step is-cancelled">
+            <span class="req-tracker-circle"><i class="fas fa-ban"></i></span>
+            <span class="req-tracker-label">Cancelled</span>
+            <span class="req-tracker-sub">Cancelled on ${esc(fmtDate(req.date_filed))}</span>
+        </li>`;
+        trackerHtml += '</ol>';
+        const cancelNote = req.admin_notes
+            ? 'Reason: ' + esc(req.admin_notes)
+            : 'Cancelled by student or the Registrar\'s Office.';
+        trackerHtml += `<div class="req-tracker-cancelled-note">${cancelNote}</div>`;
+        trackerHtml += '</div>';
     } else {
-        const steps = ['Submitted', 'Being Processed', 'Ready for Pickup', 'Claimed'];
         const curIdx = Math.max(0, steps.indexOf(req.request_status));
-        trackerHtml = '<div class="p-3 border-bottom" style="background:#FAF8F5;"><ol class="req-tracker">';
+        trackerHtml = '<div class="p-3 border-bottom tint-page"><ol class="req-tracker">';
         steps.forEach((lbl, idx) => {
             const cls = idx < curIdx ? 'is-done' : (idx === curIdx ? 'is-current' : '');
             const sub = idx < curIdx ? fmtDate(req.date_filed) : (idx === curIdx ? 'In progress' : 'Pending');
@@ -610,7 +578,7 @@ function openDetails(req) {
         });
         trackerHtml += '</ol>';
         if (req.tentative_release_date) {
-            trackerHtml += `<div class="p-2 rounded text-center small mt-2" style="background:#FBF3DC;color:#2B2523;">
+            trackerHtml += `<div class="p-2 rounded text-center small mt-2 tint-gold-50" style="color:#2B2523;">
                 <i class="fas fa-calendar-check me-1"></i>Expected release: <strong>${fmtDate(req.tentative_release_date)}</strong>
             </div>`;
         }
@@ -621,8 +589,8 @@ function openDetails(req) {
     html += '<div class="p-3">';
     html += '<div class="row g-2 mb-3 p-2 rounded border" style="background:#fff;">';
     html += `<div class="col-sm-4"><div class="text-muted" style="font-size:0.72rem;text-transform:uppercase;">Control Number</div><div class="fw-bold">${esc(req.control_number)}</div></div>`;
-    html += `<div class="col-sm-4"><div class="text-muted" style="font-size:0.72rem;text-transform:uppercase;">Request Status</div><div>${statusMap[req.request_status] || esc(req.request_status)}</div></div>`;
-    html += `<div class="col-sm-4"><div class="text-muted" style="font-size:0.72rem;text-transform:uppercase;">Payment Status</div><div>${payMap[req.payment_status] || esc(req.payment_status)}</div></div>`;
+    html += `<div class="col-sm-4"><div class="text-muted" style="font-size:0.72rem;text-transform:uppercase;">Request Status</div><div>${window.requestStatusBadgeHtml(req.request_status)}</div></div>`;
+    html += `<div class="col-sm-4"><div class="text-muted" style="font-size:0.72rem;text-transform:uppercase;">Payment Status</div><div>${window.paymentBadgeHtml(req.payment_status)}</div></div>`;
     html += '</div>';
 
     html += '<table style="width:100%;font-size:0.85rem;border-collapse:collapse;">';
