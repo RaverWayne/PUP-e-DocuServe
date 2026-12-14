@@ -1,9 +1,10 @@
 <?php
 // Usage: include 'sidebar.php'; (pass $current_page before including)
 $current_page = $current_page ?? '';
+require_once dirname(__DIR__).'/config/version.php';
 ?>
 <style>
-/* ── Mobile sidebar overlay ── */
+/* Mobile sidebar overlay */
 .sidebar-overlay {
     display: none;
     position: fixed; inset: 0;
@@ -12,43 +13,31 @@ $current_page = $current_page ?? '';
 }
 .sidebar-overlay.show { display: block; }
 
-/* ── Hamburger button in topbar ── */
+/* Hamburger button in topbar */
 .btn-sidebar-toggle {
     display: none;
     background: none;
     border: none;
-    color: #555;
-    font-size: 18px;
+    color: var(--text-muted);
+    font-size: 1.125rem;
     cursor: pointer;
-    padding: 4px 8px;
-    margin-right: 8px;
-    border-radius: 4px;
+    padding: 0.25rem 0.5rem;
+    margin-right: 0.5rem;
+    border-radius: var(--radius-control);
     line-height: 1;
 }
-.btn-sidebar-toggle:hover { background: #f0f0f0; }
+.btn-sidebar-toggle:hover { background: var(--surface-page); }
 
-@media (max-width: 768px) {
+@media (max-width: 48em) {
     .btn-sidebar-toggle { display: inline-flex; align-items: center; }
-
-    /* Sidebar hidden off-screen by default on mobile */
-    .sidebar {
-        transform: translateX(-100%);
-        transition: transform 0.25s ease;
-        z-index: 100;
-    }
-    .sidebar.open { transform: translateX(0); }
-
-    /* Main content fills full width on mobile */
+    .topbar { padding: 0.625rem 0.875rem; }
     .main-content { margin-left: 0 !important; }
-
-    /* Topbar stacks title + toggle nicely */
-    .topbar { padding: 10px 14px; }
 }
 </style>
 
 <div class="sidebar-overlay" id="saSidebarOverlay"></div>
 
-<div class="sidebar" id="saSidebar">
+<div class="sidebar" id="saSidebar" style="display:flex; flex-direction:column;">
     <div class="sidebar-brand">
         <img src="../assets/images/pup-logo.png" alt="PUP" onerror="this.style.display='none'">
         <div class="sidebar-brand-text">PUP e-DocuServe <span>Biñan Campus</span></div>
@@ -72,11 +61,10 @@ $current_page = $current_page ?? '';
         <a href="feedback_settings.php" class="<?= $current_page==='feedback_settings'?'active':'' ?>"><i class="fas fa-cog"></i> Feedback Settings</a>
         <div class="nav-section">Account</div>
         <a href="account_settings.php" class="<?= $current_page==='account'?'active':'' ?>"><i class="fas fa-cog"></i> Account Settings</a>
-        <a href="../auth/logout.php" style="margin-top:4px;"><i class="fas fa-sign-out-alt"></i> Logout</a>
     </nav>
-    <div class="sidebar-footer">
-        <div style="font-size:11px; opacity:0.8;">PUP e-DocuServe v1.2</div>
-        <div style="font-size:11px; color:#888;">Biñan Campus</div>
+    <div class="sidebar-footer" style="margin-top:auto; padding:0.75rem 1rem;">
+        <div style="font-size:11px; opacity:0.8;">PUP e-DocuServe <?php if(defined('EDOCU_VERSION')) echo 'v'.EDOCU_VERSION; else echo 'v1.2'; ?></div>
+        <div style="font-size:11px; color:#888;">Bi&ntilde;an Campus</div>
     </div>
 </div>
 

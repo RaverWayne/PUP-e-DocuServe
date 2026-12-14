@@ -187,7 +187,7 @@ $current_page = 'feedback';
         </div>
 
     </div>
-    <div class="footer-admin">&copy; <?= date('Y') ?> Polytechnic University of the Philippines &ndash; Biñan Campus | PUP e-DocuServe Admin</div>
+    <?php include '../includes/footer_admin.php'; ?>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>

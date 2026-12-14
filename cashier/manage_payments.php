@@ -118,13 +118,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $recRaw = $pdo->query("SELECT setting_value FROM system_settings WHERE setting_key = 'notification_recipients'")->fetchColumn();
             if ($recRaw) {
                 $emails = array_filter(array_map('trim', preg_split('/[\r\n,]+/', $recRaw)));
-                $subj = 'Cashier Verified Payment — ' . $req['control_number'];
-                $body = '<p>Cashier <strong>' . htmlspecialchars($cashier_name) . '</strong> verified payment for request <strong>' . htmlspecialchars($req['control_number']) . '</strong> (' . htmlspecialchars($req['last_name'] . ', ' . $req['first_name']) . ').</p>'
-                      . ($or_number ? '<p><strong>OR Number:</strong> ' . htmlspecialchars($or_number) . '</p>' : '')
-                      . '<p>Please cross-check the Cashier receipt against the student\'s upload in Manage Requests and proceed to processing.</p>';
+                $studentName = htmlspecialchars($req['last_name'] . ', ' . $req['first_name']);
+                $html = emailCashierPaymentVerified($cashier_name, $req['control_number'], $studentName, $or_number ?: null);
                 foreach ($emails as $em) {
                     if (filter_var($em, FILTER_VALIDATE_EMAIL)) {
-                        sendMail($pdo, $em, 'Registrar Admin', $subj, $body);
+                        sendMail($pdo, $em, 'Registrar Admin', 'Cashier Verified Payment — ' . $req['control_number'], $html);
                     }
                 }
             }
@@ -156,11 +154,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->commit();
 
             if (!empty($req['email'])) {
-                $body = '<p>Dear ' . htmlspecialchars($req['first_name']) . ',</p>'
-                      . '<p>Your payment proof for request <strong>' . htmlspecialchars($req['control_number']) . '</strong> needs attention:</p>'
-                      . '<p><em>' . htmlspecialchars($reason) . '</em></p>'
-                      . '<p>Please upload a valid proof of payment and reference number in your Requests tab.</p>';
-                sendMail($pdo, $req['email'], $req['first_name'], 'Payment Re-upload Needed — ' . $req['control_number'], $body);
+                $html = emailPaymentReuploadNeeded($req['first_name'], $req['control_number'], $reason);
+                sendMail($pdo, $req['email'], $req['first_name'], 'Payment Re-upload Needed — ' . $req['control_number'], $html);
             }
 
             $_SESSION['flash_success'] = 'Payment marked for re-upload on ' . htmlspecialchars($req['control_number']) . '.';
@@ -434,9 +429,9 @@ function previewSlip(id, type, title) {
         .then(r => r.json())
         .then(d => {
             if (d.url) openUnifiedPreview(d.url, title);
-            else alert('File unavailable.');
+            else UI.alert({ title: 'Notice', message: 'File unavailable.', type: 'warning' });
         })
-        .catch(() => alert('Could not load file.'));
+        .catch(() => UI.alert({ title: 'Error', message: 'Could not load file.', type: 'error' }));
 }
 function openVerifyModal(id, ctrl, ref) {
     document.getElementById('verifyReqId').value = id;

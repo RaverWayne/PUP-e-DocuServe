@@ -161,28 +161,11 @@ $closed_requests = $closed_stmt->fetchAll();
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --gold: #f1b800; }
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; }
-        .navbar-pup { background: var(--pup-red); padding: 8px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 6px rgba(0,0,0,0.3); position: sticky; top: 0; z-index: 999; }
-        .navbar-pup .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-        .navbar-pup .brand img { height: 38px; }
-        .navbar-pup .brand-text { color: white; font-size: 13px; font-weight: 600; line-height: 1.3; }
-        .navbar-pup .brand-text span { display: block; font-size: 11px; font-weight: 400; opacity: 0.85; }
-        .dropdown-toggle { background: none; border: none; color: white; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
-        .dropdown-toggle:focus { box-shadow: none; }
-        /* Tabs */
-        .tabs-bar { background: white; border-bottom: 1px solid #ddd; padding: 0 20px; }
-        .tabs-bar .nav-tabs { border-bottom: none; overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-        .tabs-bar .nav-tabs::-webkit-scrollbar { display: none; }
-        .tabs-bar .nav-link { color: #555; font-size: 13px; padding: 12px 16px; border: none; border-bottom: 3px solid transparent; border-radius: 0; text-decoration: none; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-        .tabs-bar .nav-link:hover { color: var(--pup-red); }
-        .tabs-bar .nav-link.active { color: var(--pup-red); border-bottom-color: var(--pup-red); font-weight: 600; }
-        /* Layout */
-        .content-wrapper { max-width: 900px; margin: 24px auto; padding: 0 16px 60px; }
-        /* Section card */
-        .section-card { background: white; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 16px; overflow: hidden; }
-        .section-header { background: #e8e8e8; padding: 10px 18px; font-weight: 700; font-size: 13px; color: #333; border-bottom: 1px solid #ddd; }
+        :root { --pup-red: #6D1A1A; }
+        body { font-size: 13px; }
+        .section-header { background: #FBF9F6; padding: 10px 18px; font-weight: 700; font-size: 13px; color: #333; border-bottom: 1px solid #ddd; }
         .section-body { padding: 0; }
         /* Feedback list table */
         .fb-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -193,13 +176,10 @@ $closed_requests = $closed_stmt->fetchAll();
         .control-number { font-weight: 700; color: #333; font-size: 12px; }
         .date-info { font-size: 11px; color: #888; margin-top: 2px; }
         /* Buttons */
-        .btn-give-fb { background: var(--gold); color: #333; border: none; padding: 5px 12px; border-radius: 4px; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
-        .btn-give-fb:hover { background: #d4a000; color: #111; }
-        .btn-view { background: #5a9fd4; color: white; border: none; padding: 4px 10px; border-radius: 4px; font-size: 11px; cursor: pointer; text-decoration: none; display: inline-block; }
-        .btn-view:hover { background: #4a8fc4; color: white; }
-        /* Empty state */
-        .empty-state { text-align: center; padding: 36px; color: #aaa; }
-        .empty-state i { font-size: 36px; margin-bottom: 10px; display: block; }
+        .btn-give-fb { background: var(--pup-gold); color: #333; border: none; padding: 5px 12px; border-radius: 4px; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+        .btn-give-fb:hover { background: var(--pup-gold); color: #111; }
+        .btn-view { background: var(--pup-maroon); color: white; border: none; padding: 4px 10px; border-radius: 4px; font-size: 11px; cursor: pointer; text-decoration: none; display: inline-block; }
+        .btn-view:hover { background: var(--pup-maroon-dark); color: white; }
         /* Feedback form styles */
         .feedback-header { text-align: center; margin-bottom: 24px; }
         .feedback-header h4 { font-size: 18px; font-weight: 700; color: var(--pup-red); margin-bottom: 6px; }
@@ -218,30 +198,24 @@ $closed_requests = $closed_stmt->fetchAll();
         .rating-group input[type="radio"]:checked + label { background: var(--pup-red); border-color: var(--pup-red); color: white; }
         .rating-legend { display: flex; justify-content: flex-end; gap: 14px; font-size: 11px; color: #aaa; margin-bottom: 8px; }
         .form-label { font-size: 12px; font-weight: 600; color: #555; margin-bottom: 4px; }
-        .form-control { font-size: 13px; border: 1px solid #ccc; border-radius: 4px; padding: 8px 10px; }
-        .form-control:focus { border-color: var(--pup-red); box-shadow: 0 0 0 2px rgba(109,26,26,0.1); outline: none; }
         .btn-submit { background: var(--pup-red); color: white; border: none; padding: 11px 36px; border-radius: 5px; font-size: 14px; font-weight: 600; cursor: pointer; width: 100%; transition: background 0.2s; }
         .btn-submit:hover { background: #8B2020; }
         .success-box, .already-box { text-align: center; background: white; border-radius: 8px; padding: 50px 30px; border: 1px solid #ddd; }
-        .success-box i { font-size: 52px; color: #27ae60; margin-bottom: 16px; display: block; }
-        .already-box i { font-size: 52px; color: var(--gold); margin-bottom: 16px; display: block; }
+        .success-box i { font-size: 52px; color: var(--status-success); margin-bottom: 16px; display: block; }
+        .already-box i { font-size: 52px; color: var(--pup-gold); margin-bottom: 16px; display: block; }
         .success-box h5, .already-box h5 { font-size: 18px; font-weight: 700; color: #333; margin-bottom: 8px; }
         .success-box p, .already-box p { font-size: 13px; color: #666; margin-bottom: 20px; }
         .btn-go { background: var(--pup-red); color: white; border: none; padding: 10px 28px; border-radius: 5px; font-size: 13px; font-weight: 600; text-decoration: none; display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
         .btn-go:hover { background: #8B2020; color: white; }
         .pending-badge { background: #fff3cd; color: #856404; border: 1px solid #ffc107; border-radius: 10px; font-size: 10px; font-weight: 600; padding: 2px 7px; }
         .done-badge { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; border-radius: 10px; font-size: 10px; font-weight: 600; padding: 2px 7px; }
-        .footer-pup { background: #f8f8f8; border-top: 1px solid #ddd; padding: 12px 20px; text-align: center; font-size: 12px; color: #666; }
-        .footer-pup a { color: var(--pup-red); text-decoration: none; }
         @media (max-width: 600px) {
             .question-row { flex-direction: column; align-items: flex-start; }
             .fb-table { min-width: 480px; }
             .fb-table-wrap { overflow-x: auto; }
         }
-        body { min-height: 100vh; display: flex; flex-direction: column; }
         .content-wrapper { width: 100%; flex: 1 0 auto; }
     </style>
-    <link rel="stylesheet" href="../assets/css/theme.css">
 </head>
 <body class="app-shell">
 
@@ -275,7 +249,7 @@ $closed_requests = $closed_stmt->fetchAll();
     </ul>
 </div>
 
-<div class="content-wrapper">
+<div class="content-wrapper" style="max-width:68rem; margin:1.5rem auto; padding:0 1rem;">
 
 <?php if ($show_form): ?>
 
@@ -285,18 +259,18 @@ $closed_requests = $closed_stmt->fetchAll();
         <h5>Thank you for your feedback!</h5>
         <p>Your response has been recorded. We appreciate you taking the time to help us improve.</p>
         <a href="feedback.php" class="btn-go">
-            <i class="fas fa-star" style="color:#f1b800; font-size:18px; display:block; text-align:center; margin-bottom:4px;"></i>
+            <i class="fas fa-star" style="color:var(--pup-gold); font-size:18px; display:block; text-align:center; margin-bottom:4px;"></i>
             Back to Feedback
         </a>
     </div>
 
     <?php elseif ($already_submitted): ?>
     <div class="already-box">
-        <i class="fas fa-star" style="color:var(--gold);"></i>
+        <i class="fas fa-star" style="color:var(--pup-gold);"></i>
         <h5>Feedback already submitted</h5>
         <p>You have already submitted feedback for this <?= $form_type === 'process' ? 'request' : 'account' ?>. Thank you!</p>
         <a href="feedback.php" class="btn-go">
-            <i class="fas fa-star" style="color:#f1b800; font-size:18px; display:block; text-align:center; margin-bottom:4px;"></i>
+            <i class="fas fa-star" style="color:var(--pup-gold); font-size:18px; display:block; text-align:center; margin-bottom:4px;"></i>
             Back to Feedback
         </a>
     </div>
@@ -310,7 +284,7 @@ $closed_requests = $closed_stmt->fetchAll();
 
     <div class="feedback-header">
         <h4>
-            <i class="fas fa-star me-2" style="color:var(--gold);"></i>
+            <i class="fas fa-star me-2" style="color:var(--pup-gold);"></i>
             <?= $form_type === 'process' ? 'Request Feedback' : 'System Feedback' ?>
         </h4>
         <p>
@@ -414,7 +388,7 @@ $closed_requests = $closed_stmt->fetchAll();
 
     <div class="section-card">
         <div class="section-header">
-            <i class="fas fa-star me-2" style="color:var(--gold);"></i>
+            <i class="fas fa-star me-2" style="color:var(--pup-gold);"></i>
             Request Feedback
             <span style="font-weight:400; font-size:12px; color:#888; margin-left:8px;">(<?= count($closed_requests) ?> closed requests)</span>
         </div>
@@ -429,11 +403,11 @@ $closed_requests = $closed_stmt->fetchAll();
             <table class="fb-table">
                 <thead>
                     <tr>
-                        <th>Control Number</th>
+                        <th style="width:12rem;">Control Number</th>
                         <th>Documents</th>
-                        <th style="text-align:center;">Outcome</th>
-                        <th style="text-align:center;">Feedback</th>
-                        <th style="text-align:center;">Action</th>
+                        <th style="width:8rem; text-align:center;">Outcome</th>
+                        <th style="width:8rem; text-align:center;">Feedback</th>
+                        <th style="width:6rem; text-align:center;">Action</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -473,7 +447,7 @@ $closed_requests = $closed_stmt->fetchAll();
                                     <i class="fas fa-star"></i> Give Feedback
                                 </a>
                             <?php elseif ($done): ?>
-                                <span style="font-size:11px; color:#27ae60;">
+                                <span style="font-size:11px; color:var(--status-success);">
                                     <i class="fas fa-check-circle me-1"></i>Done
                                 </span>
                             <?php else: ?>
@@ -500,6 +474,7 @@ $closed_requests = $closed_stmt->fetchAll();
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/ui-dialogs.js"></script>
 <script>
 document.querySelectorAll('.rating-group input[type="radio"]').forEach(radio => {
     radio.addEventListener('change', function () {
@@ -517,9 +492,9 @@ document.getElementById('feedbackForm')?.addEventListener('submit', function (e)
     for (const group of document.querySelectorAll('.rating-group')) {
         if (!group.querySelector('input[type="radio"]:checked')) {
             e.preventDefault();
-            alert('Please answer all questions before submitting.');
+            UI.alert({ title: 'Notice', message: 'Please answer all questions before submitting.', type: 'warning' });
             group.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            group.querySelectorAll('label').forEach(l => l.style.borderColor = '#e74c3c');
+            group.querySelectorAll('label').forEach(l => l.style.borderColor = 'var(--status-danger)');
             return;
         }
     }

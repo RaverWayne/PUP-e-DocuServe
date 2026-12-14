@@ -2,14 +2,10 @@
 $admin_display_name = htmlspecialchars($admin_name ?? 'Administrator');
 $admin_role_label = htmlspecialchars($_SESSION['admin_role'] === 'superadmin'
     ? 'Super Administrator'
-    : 'Registrar Admin');
+    : ($_SESSION['admin_role'] === 'cashier' ? 'Cashier' : 'Registrar Admin'));
 ?>
 <style>
-    /* Global keyboard focus ring for accessibility — applied on all admin/superadmin pages */
-    :focus-visible {
-        outline: 2px solid var(--sa-color, #1a237e);
-        outline-offset: 2px;
-    }
+    /* Profile dropdown — scoped to this partial; focus ring comes from theme.css only */
     .admin-profile-menu {
         position: relative;
         display: flex;
@@ -18,42 +14,42 @@ $admin_role_label = htmlspecialchars($_SESSION['admin_role'] === 'superadmin'
     .admin-profile-menu-toggle {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 0.5rem;
         border: 0;
         background: transparent;
-        color: #666;
-        font-family: 'Segoe UI', sans-serif;
-        font-size: 12px;
+        color: var(--text-muted, #6B625D);
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        font-size: 0.8rem;
         font-weight: 600;
         cursor: pointer;
-        padding: 6px 8px;
-        border-radius: 6px;
+        padding: 0.375rem 0.5rem;
+        border-radius: var(--radius-control, 0.5rem);
     }
     .admin-profile-menu-toggle:hover,
     .admin-profile-menu-toggle:focus {
-        background: #f5f5f5;
+        background: var(--surface-page, #FAF8F5);
         outline: none;
     }
     .admin-profile-menu-toggle .fa-user-circle {
-        color: var(--sa-color, #1a237e);
-        font-size: 18px;
+        color: var(--pup-maroon, #6D1A1A);
+        font-size: 1.125rem;
     }
     .admin-profile-menu-toggle .fa-caret-down {
-        color: #777;
+        color: var(--text-muted, #6B625D);
     }
     .admin-profile-menu .dropdown-menu {
         position: absolute;
-        top: calc(100% + 6px);
+        top: calc(100% + 0.375rem);
         right: 0;
         z-index: 1060;
         display: none;
-        min-width: 210px;
-        border: 1px solid #ddd;
-        border-radius: 6px;
-        background: #fff;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-        padding: 5px;
-        font-size: 13px;
+        min-width: 13rem;
+        border: 1px solid var(--border, #E7E2DC);
+        border-radius: var(--radius-card, 0.75rem);
+        background: var(--surface-card, #fff);
+        box-shadow: 0 0.25rem 0.75rem rgba(43,37,35,0.12);
+        padding: 0.3rem;
+        font-size: 0.85rem;
     }
     .admin-profile-menu-toggle[aria-expanded="true"] + .dropdown-menu {
         display: block;
@@ -61,50 +57,43 @@ $admin_role_label = htmlspecialchars($_SESSION['admin_role'] === 'superadmin'
     .admin-profile-menu .dropdown-item {
         display: flex;
         align-items: center;
-        gap: 8px;
-        padding: 8px 10px;
-        border-radius: 4px;
-        color: #333;
+        gap: 0.5rem;
+        padding: 0.5rem 0.625rem;
+        border-radius: var(--radius-control, 0.5rem);
+        color: var(--text, #2B2523);
         text-decoration: none;
     }
     .admin-profile-menu .dropdown-item:hover,
     .admin-profile-menu .dropdown-item:focus {
-        background: #f5f5f5;
+        background: var(--surface-page, #FAF8F5);
         outline: none;
     }
+    .admin-profile-menu .dropdown-item.text-danger { color: var(--status-danger, #B3261E); }
     .admin-profile-menu .dropdown-item.text-danger:hover,
     .admin-profile-menu .dropdown-item.text-danger:focus {
-        background: #fff1f1;
-        color: #b00020;
+        background: var(--status-danger-50, #F7E4E1);
     }
-    .admin-profile-menu .dropdown-divider {
-        margin: 5px 0;
-    }
+    .admin-profile-menu .dropdown-divider { margin: 0.3rem 0; }
     .admin-profile-role {
         display: inline-block;
-        padding: 2px 7px;
-        border-radius: 10px;
-        font-size: 10px;
+        padding: 0.15rem 0.5rem;
+        border-radius: 999px;
+        font-size: 0.65rem;
         font-weight: 700;
         text-transform: uppercase;
-        letter-spacing: 0.3px;
-        background: var(--sa-color, #1a237e);
+        letter-spacing: 0.04em;
+        background: var(--pup-maroon, #6D1A1A);
         color: #fff;
     }
-    @media (max-width: 575.98px) {
-        .admin-profile-menu-toggle {
-            max-width: 175px;
-        }
+    @media (max-width: 35.99em) {
+        .admin-profile-menu-toggle { max-width: 11rem; }
         .admin-profile-menu-toggle .admin-profile-name {
-            max-width: 112px;
+            max-width: 7rem;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
         }
-        .admin-profile-menu .dropdown-menu {
-            left: 0;
-            right: auto;
-        }
+        .admin-profile-menu .dropdown-menu { left: 0; right: auto; }
     }
 </style>
 
@@ -127,3 +116,4 @@ $admin_role_label = htmlspecialchars($_SESSION['admin_role'] === 'superadmin'
         </a>
     </div>
 </div>
+<script src="../assets/js/ui-dialogs.js"></script>

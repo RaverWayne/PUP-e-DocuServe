@@ -58,35 +58,16 @@ function steps_list(string $key, array $settings, string $fallback = ''): array 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
           integrity="sha512-iecdLmaskl7CVkqkXNQ/ZH/XLlvWZOJyj7Yy7tcenmpD1ypASozpmT/E0iPtmFIB46ZmdtAc9eNBvH0H/ZpiBw=="
           crossorigin="anonymous" referrerpolicy="no-referrer">
+    <link rel="stylesheet" href="assets/css/theme.css">
     <style>
         :root {
             --pup-red:       #6D1A1A;
             --pup-red-light: #8B2020;
-            --pup-gold:      #FFD700;
             --pup-dark:      #1a1a1a;
         }
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'Segoe UI', sans-serif;
-            background: #f0f0f0;
-            color: #333;
-            font-size: 15px;
-        }
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f0f0; color: #333; font-size: 15px; }
 
-        .navbar-pup {
-            background: var(--pup-red);
-            padding: 10px 20px;
-            display: flex; justify-content: space-between; align-items: center;
-            position: sticky; top: 0; z-index: 999;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
-        }
-        .navbar-pup .brand {
-            display: flex; align-items: center; gap: 12px; text-decoration: none;
-        }
-        .navbar-pup .brand img { height: 42px; width: 42px; object-fit: contain; }
-        .navbar-pup .brand-text { color: white; font-size: 15px; font-weight: 600; line-height: 1.3; }
-        .navbar-pup .brand-text span { display: block; font-size: 12px; font-weight: 400; opacity: .85; }
-        .nav-actions { display: flex; gap: 8px; }
         .btn-nav-outline {
             background: transparent; color: white;
             border: 1px solid rgba(255,255,255,0.6);
@@ -99,18 +80,12 @@ function steps_list(string $key, array $settings, string $fallback = ''): array 
             border: none; padding: 6px 18px; border-radius: 4px;
             font-size: 14px; font-weight: 600; text-decoration: none; transition: all 0.2s;
         }
-        .btn-nav-gold:hover { background: #e6c200; color: var(--pup-dark); }
+        .btn-nav-gold:hover { background: var(--pup-gold-50); color: var(--pup-dark); }
 
         .hero {
             background: linear-gradient(135deg, var(--pup-red) 0%, #5a0000 100%);
             color: white; text-align: center; padding: 56px 20px 48px;
             position: relative; overflow: hidden;
-        }
-        .hero::before {
-            content: ''; position: absolute; top: -50%; left: -50%;
-            width: 200%; height: 200%;
-            background: radial-gradient(circle, rgba(255,215,0,0.05) 0%, transparent 60%);
-            pointer-events: none;
         }
         .hero-logo {
             width: 88px; height: 88px; object-fit: contain;
@@ -129,7 +104,7 @@ function steps_list(string $key, array $settings, string $fallback = ''): array 
             display: inline-block; transition: all 0.2s;
         }
         .btn-instructions:hover {
-            background: #e6c200; color: var(--pup-dark);
+            background: var(--pup-gold-50); color: var(--pup-dark);
             transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.2);
         }
 
@@ -153,29 +128,50 @@ function steps_list(string $key, array $settings, string $fallback = ''): array 
 
         .advisory-section { padding: 32px 20px; background: #f0f0f0; }
         .advisory-row {
-            display: flex; gap: 20px; max-width: 1200px; margin: 0 auto;
+            display: flex;
+            gap: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+            align-items: flex-start;
         }
+
         .advisory-box {
-            flex: 1; background: #ffe8e8;
-            border: 1px solid #f5c0c0; border-radius: 6px; padding: 24px 28px; text-align: center;
+            flex: 2;
+            min-width: 0;
+            background: var(--pup-maroon-50, #F7ECEC);
+            border: 1px solid rgba(109,26,26,0.2);
+            border-radius: 8px;
+            padding: 24px 28px;
         }
         .advisory-box h5 {
-            color: var(--pup-red); font-weight: 700; font-size: 14px;
-            margin-bottom: 12px; text-transform: uppercase; letter-spacing: .4px;
+            color: var(--pup-red, #6D1A1A);
+            font-weight: 700;
+            font-size: 15px;
+            margin-bottom: 12px;
         }
-        .advisory-box p { color: #6D1A1A; font-size: 14px; line-height: 1.8; }
-        .advisory-box p strong { font-weight: 700; }
+        .advisory-box p {
+            color: var(--pup-red, #6D1A1A);
+            font-size: 14px;
+            line-height: 1.7;
+            margin: 0;
+        }
+
         .info-box {
-            flex: 1; background: #eaf4e8;
-            border: 1px solid #b8ddb4; border-radius: 6px; padding: 24px 28px; text-align: center;
+            flex: 1;
+            min-width: 220px;
+            background: #f5f5f5;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 24px 28px;
+            text-align: center;
         }
         .info-box h5 {
-            color: #2d6a27; font-weight: 700; font-size: 14px;
+            color: var(--pup-red, #6D1A1A); font-weight: 700; font-size: 14px;
             margin-bottom: 12px; text-transform: uppercase; letter-spacing: .4px;
         }
-        .info-box > p { color: #2d6a27; font-size: 14px; font-style: italic; margin-bottom: 12px; }
+        .info-box > p { color: #555; font-size: 14px; font-style: italic; margin-bottom: 12px; }
         .payment-steps { background: white; border-radius: 6px; padding: 14px 16px; text-align: left; }
-        .payment-steps p { color: #333; font-size: 14px; margin-bottom: 5px; line-height: 1.6; }
+        .payment-steps p { color: #333; font-size: 14px; margin-bottom: 5px; line-height: 1.6; word-break: normal; overflow-wrap: break-word; }
 
         .catalog-teaser-section {
             background: white; border-top: 3px solid var(--pup-red); padding: 36px 20px;
@@ -186,16 +182,9 @@ function steps_list(string $key, array $settings, string $fallback = ''): array 
             gap: 32px; flex-wrap: wrap;
         }
         .catalog-teaser-text { flex: 1; min-width: 260px; }
-        .catalog-teaser-label {
-            font-size: 11px; font-weight: 700; color: var(--pup-red);
-            text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;
-        }
-        .catalog-teaser-heading {
-            font-size: 22px; font-weight: 700; color: #1a1a1a; margin-bottom: 10px;
-        }
-        .catalog-teaser-text p {
-            font-size: 14px; color: #666; line-height: 1.8; margin-bottom: 14px; max-width: 560px;
-        }
+        .catalog-teaser-label { font-size: 11px; font-weight: 700; color: var(--pup-red); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+        .catalog-teaser-heading { font-size: 22px; font-weight: 700; color: #1a1a1a; margin-bottom: 10px; }
+        .catalog-teaser-text p { font-size: 14px; color: #666; line-height: 1.8; margin-bottom: 14px; max-width: 560px; }
         .teaser-pills { display: flex; gap: 10px; flex-wrap: wrap; }
         .teaser-pill {
             background: #f4f4f4; border: 1px solid #ddd;
@@ -224,18 +213,11 @@ function steps_list(string $key, array $settings, string $fallback = ''): array 
         .feature-card h5 { font-size: 16px; font-weight: 700; color: var(--pup-dark); margin-bottom: 8px; }
         .feature-card p  { font-size: 14px; color: #666; line-height: 1.7; margin-bottom: 14px; }
         .btn-view-details {
-            background: #5a9fd4; color: white; border: none;
+            background: var(--pup-red); color: white; border: none;
             padding: 6px 16px; border-radius: 4px; font-size: 13px;
             text-decoration: none; transition: background 0.2s;
         }
-        .btn-view-details:hover { background: #4a8fc4; color: white; }
-
-        .footer-pup {
-            background: #f8f8f8; border-top: 1px solid #ddd;
-            padding: 14px 20px; text-align: center; font-size: 13px; color: #888;
-        }
-        .footer-pup a { color: var(--pup-red); text-decoration: none; }
-        .footer-pup a:hover { text-decoration: underline; }
+        .btn-view-details:hover { background: var(--pup-red-light); color: white; }
 
         .modal-header { background: var(--pup-red); color: white; }
         .modal-header .btn-close { filter: invert(1); }
@@ -254,7 +236,7 @@ function steps_list(string $key, array $settings, string $fallback = ''): array 
         }
     </style>
 </head>
-<body>
+<body class="app-shell">
 <a href="#main-content" class="skip-link visually-hidden-focusable">Skip to main content</a>
 
 <nav class="navbar-pup">

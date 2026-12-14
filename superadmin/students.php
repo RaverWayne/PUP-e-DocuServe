@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 session_start();
 require_once '../config/db.php';
 require_once "../includes/session_timeout.php";
@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'deact
     if ($activeReqs->fetchColumn() > 0) {
         $error = "Cannot deactivate: this student has active requests in progress.";
     } else {
-        $pdo->prepare("UPDATE users SET verification_status = 'Rejected' WHERE id = ?")->execute([$target_id]);
+        $pdo->prepare("UPDATE users SET verification_status = 'Deactivated' WHERE id = ?")->execute([$target_id]);
         $pdo->prepare("INSERT INTO system_logs (action, performed_by, performed_by_id, performed_by_role, target) VALUES (?, ?, ?, ?, ?)")
             ->execute(["Deactivated student account", $admin_name, $admin_id, $admin_role, "User ID $target_id"]);
         $success = "Student account deactivated.";
@@ -166,92 +166,57 @@ $current_page = 'students';
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --sa-color: #6D1A1A; }
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
-        .sidebar { position: fixed; top: 0; left: 0; width: 230px; height: 100vh; background: #0d0d0d; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
-        .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 10px; }
-        .sidebar-brand img { height: 36px; }
-        .sidebar-brand-text { font-size: 12px; font-weight: 700; line-height: 1.3; color: white; }
-        .sidebar-brand-text span { display: block; font-size: 10px; font-weight: 400; opacity: 0.7; }
-        .sidebar-role { padding: 10px 16px; background: var(--sa-color); font-size: 11px; font-weight: 600; text-transform: uppercase; }
-        .sidebar-nav { flex: 1; padding: 10px 0; }
-        .sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 9px 16px; color: #bbb; text-decoration: none; font-size: 12px; transition: all 0.2s; }
-        .sidebar-nav a:hover { background: #1a1a1a; color: white; }
-        .sidebar-nav a.active { background: var(--sa-color); color: white; }
-        .sidebar-nav a i { width: 16px; text-align: center; font-size: 12px; }
-        .sidebar-nav .nav-section { padding: 10px 16px 4px; font-size: 10px; color: #555; text-transform: uppercase; letter-spacing: 1px; }
-        .sidebar-footer { padding: 12px 16px; border-top: 1px solid #222; font-size: 12px; color: #777; }
-        .sidebar-footer a { color: #f66; text-decoration: none; }
-        .main-content { margin-left: 230px; min-height: 100vh; display: flex; flex-direction: column; }
-        .topbar { background: white; border-bottom: 1px solid #ddd; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 99; }
-        .topbar-title { font-size: 15px; font-weight: 700; color: #333; }
-        .topbar-user { font-size: 12px; color: #666; }
-        .topbar-user strong { color: var(--sa-color); }
-        .page-content { padding: 24px; flex: 1; }
-        .section-card { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
-        .section-header { background: #f5f5f5; padding: 12px 18px; font-weight: 700; font-size: 13px; color: #333; border-bottom: 1px solid #eee; }
-        .filter-bar { padding: 12px 18px; background: #fafafa; border-bottom: 1px solid #eee; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-        .filter-bar select, .filter-bar input { font-size: 12px; padding: 5px 8px; border: 1px solid #ccc; border-radius: 4px; }
-        .filter-bar select:focus, .filter-bar input:focus { outline: none; border-color: var(--sa-color); }
-        .filter-bar button { background: var(--sa-color); color: white; border: none; padding: 5px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; }
-        .filter-bar a.clear { font-size: 12px; color: #888; text-decoration: none; padding: 5px 8px; }
-        .filter-bar a.clear:hover { color: var(--sa-color); }
-        .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        .data-table thead tr { background: #f8f8f8; }
-        .data-table th { padding: 9px 12px; font-weight: 600; color: #555; border-bottom: 1px solid #eee; font-size: 12px; }
-        .data-table td { padding: 8px 12px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
-        .data-table tbody tr:hover { background: #fafafa; }
-        .btn-sm-action { padding: 3px 10px; border-radius: 4px; font-size: 11px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; transition: all 0.2s; }
-        .btn-disable { background: #e74c3c; color: white; }
-        .btn-disable:hover { background: #c0392b; }
-        .btn-enable  { background: #27ae60; color: white; }
-        .btn-enable:hover  { background: #219a52; }
-        .btn-reset   { background: #f39c12; color: white; }
-        .btn-reset:hover   { background: #d68910; }
-        .footer-admin { background: white; border-top: 1px solid #eee; padding: 12px 24px; text-align: center; font-size: 12px; color: #aaa; }
-        .vs-pending  { background: #f39c12; color: white; }
-        .vs-active   { background: #27ae60; color: white; }
-        .vs-rejected { background: #e74c3c; color: white; }
+        .btn-disable { background: var(--status-danger); color: #fff; }
+        .btn-disable:hover { background: var(--pup-maroon-dark); color: #fff; }
+        .btn-enable  { background: var(--status-success); color: #fff; }
+        .btn-enable:hover  { background: var(--pup-maroon-dark); color: #fff; }
+        .btn-reset   { background: var(--pup-gold); color: var(--text); }
+        .btn-reset:hover   { background: var(--pup-gold); filter: brightness(0.9); }
+        .vs-pending      { background: var(--pup-gold); color: var(--text); }
+        .vs-active       { background: var(--status-success); color: #fff; }
+        .vs-rejected     { background: var(--status-danger); color: #fff; }
+        .vs-deactivated  { background: var(--text-muted); color: #fff; }
     </style>
 </head>
-<body>
+<body class="app-shell">
 
 <?php include 'sidebar.php'; ?>
 
 <div class="main-content">
     <div class="topbar">
-        <div class="topbar-title"><i class="fas fa-users me-2" style="color:var(--sa-color);"></i>Students</div>
+        <div class="topbar-title"><i class="fas fa-users me-2" style="color:var(--pup-maroon);"></i>Students</div>
         <?php $account_href = 'account_settings.php'; include __DIR__ . '/../includes/admin_topbar.php'; ?>
     </div>
 
     <div class="page-content">
 
         <?php if ($success): ?>
-            <div class="alert alert-success py-2 mb-3" style="font-size:13px;"><i class="fas fa-check-circle me-1"></i> <?= htmlspecialchars($success) ?></div>
+            <div class="alert alert-success py-2 mb-3" style="font-size:0.8125rem;"><i class="fas fa-check-circle me-1"></i> <?= htmlspecialchars($success) ?></div>
         <?php endif; ?>
         <?php if ($error): ?>
-            <div class="alert alert-danger py-2 mb-3" style="font-size:13px;"><i class="fas fa-exclamation-circle me-1"></i> <?= htmlspecialchars($error) ?></div>
+            <div class="alert alert-danger py-2 mb-3" style="font-size:0.8125rem;"><i class="fas fa-exclamation-circle me-1"></i> <?= htmlspecialchars($error) ?></div>
         <?php endif; ?>
 
         <div class="section-card">
             <div class="section-header">
-                <i class="fas fa-users me-2" style="color:var(--sa-color);"></i>Registered Students
-                <span style="font-weight:400; font-size:12px; color:#888; margin-left:6px;">(<?= count($students) ?> records)</span>
+                <i class="fas fa-users me-2" style="color:var(--pup-maroon);"></i>Registered Students
+                <span style="font-weight:400; font-size:0.75rem; color:#888; margin-left:6px;">(<?= count($students) ?> records)</span>
             </div>
 
             <form method="GET" action="">
-                <div class="filter-bar">
+                <div class="filter-bar filter-bar-unified">
                     <input type="text" name="search" placeholder="Search name, student no., email..."
-                        value="<?= htmlspecialchars($search) ?>" style="width:220px;">
+                        value="<?= htmlspecialchars($search) ?>" class="form-control search-input">
 
-                    <select name="vstatus">
+                    <select name="vstatus" class="form-select">
                         <option value="">All Statuses</option>
                         <option value="Pending Verification" <?= $filter_vstatus === 'Pending Verification' ? 'selected' : '' ?>>Pending Verification</option>
                         <option value="Active"               <?= $filter_vstatus === 'Active'               ? 'selected' : '' ?>>Active</option>
                         <option value="Rejected"             <?= $filter_vstatus === 'Rejected'             ? 'selected' : '' ?>>Rejected</option>
+                        <option value="Deactivated"          <?= $filter_vstatus === 'Deactivated'          ? 'selected' : '' ?>>Deactivated</option>
                     </select>
 
-                    <select name="course">
+                    <select name="course" class="form-select">
                         <option value="">All Courses</option>
                         <?php foreach ($courses as $c): ?>
                             <option value="<?= htmlspecialchars($c) ?>" <?= $filter_course === $c ? 'selected' : '' ?>>
@@ -260,22 +225,22 @@ $current_page = 'students';
                         <?php endforeach; ?>
                     </select>
 
-                    <select name="year">
+                    <select name="year" class="form-select">
                         <option value="">All Years Admitted</option>
                         <?php foreach ($years as $y): ?>
                             <option value="<?= $y ?>" <?= $filter_year == $y ? 'selected' : '' ?>><?= $y ?></option>
                         <?php endforeach; ?>
                     </select>
 
-                    <select name="sort">
+                    <select name="sort" class="form-select">
                         <option value="oldest" <?= $sort === 'oldest' ? 'selected' : '' ?>>First to Latest</option>
                         <option value="newest" <?= $sort === 'newest' ? 'selected' : '' ?>>Latest to First</option>
                         <option value="az"     <?= $sort === 'az'     ? 'selected' : '' ?>>Name A to Z</option>
                         <option value="za"     <?= $sort === 'za'     ? 'selected' : '' ?>>Name Z to A</option>
                     </select>
 
-                    <button type="submit"><i class="fas fa-search me-1"></i>Filter</button>
-                    <a href="students.php" class="clear"><i class="fas fa-times me-1"></i>Clear</a>
+                    <button type="submit" class="btn btn-pup"><i class="fas fa-search me-1"></i>Filter</button>
+                    <a href="students.php" class="btn-clear-filter"><i class="fas fa-times me-1"></i>Clear</a>
                 </div>
             </form>
 
@@ -301,20 +266,25 @@ $current_page = 'students';
                         <tr>
                             <td>
                                 <strong><?= htmlspecialchars(strtoupper($s['last_name']) . ', ' . $s['first_name']) ?></strong>
-                                <div style="font-size:11px; color:#888;"><?= htmlspecialchars($s['email']) ?></div>
+                                <div style="font-size:0.6875rem; color:#888;"><?= htmlspecialchars($s['email']) ?></div>
                             </td>
                             <td><?= htmlspecialchars($s['student_number'] ?? 'N/A') ?></td>
-                            <td style="max-width:180px; font-size:12px;"><?= htmlspecialchars($s['course'] ?? 'â€”') ?></td>
-                            <td><?= htmlspecialchars($s['year_admitted'] ?? 'â€”') ?></td>
-                            <td><?= htmlspecialchars($s['program_status'] ?? 'â€”') ?></td>
+                            <td style="max-width:180px; font-size:0.75rem;"><?= htmlspecialchars($s['course'] ?? '&mdash;') ?></td>
+                            <td><?= htmlspecialchars($s['year_admitted'] ?? '&mdash;') ?></td>
+                            <td><?= htmlspecialchars($s['program_status'] ?? '&mdash;') ?></td>
                             <td>
                                 <?php
                                 $vs    = $s['verification_status'] ?? 'Pending Verification';
-                                $vscls = ($vs === 'Active') ? 'vs-active' : (($vs === 'Rejected') ? 'vs-rejected' : 'vs-pending');
+                                $vscls = match($vs) {
+                                    'Active'      => 'vs-active',
+                                    'Rejected'    => 'vs-rejected',
+                                    'Deactivated' => 'vs-deactivated',
+                                    default       => 'vs-pending',
+                                };
                                 ?>
                                 <span class="badge <?= $vscls ?>"><?= htmlspecialchars($vs) ?></span>
                             </td>
-                            <td style="font-size:12px;"><?= date('m/d/Y', strtotime($s['created_at'])) ?></td>
+                            <td style="font-size:0.75rem;"><?= date('m/d/Y', strtotime($s['created_at'])) ?></td>
                             <td style="text-align:center; white-space:nowrap;">
                                 <?php $fullNameJson = htmlspecialchars(json_encode(strtoupper($s['last_name']) . ', ' . $s['first_name'])); ?>
                                 <div class="action-group justify-content-center">
@@ -359,9 +329,7 @@ $current_page = 'students';
         </div>
     </div>
 
-    <div class="footer-admin">
-        Â© <?= date('Y') ?> Polytechnic University of the Philippines â€“ BiÃ±an Campus | PUP e-DocuServe Super Admin
-    </div>
+    <?php include '../includes/footer_admin.php'; ?>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
@@ -370,11 +338,11 @@ $current_page = 'students';
 <div class="modal fade" id="studentProfileModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
-            <div class="modal-header" style="background:var(--sa-color); color:white;">
+            <div class="modal-header" style="background:var(--pup-maroon); color:white;">
                 <h6 class="modal-title"><i class="fas fa-user me-2"></i>Student Profile</h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" style="filter:invert(1);"></button>
             </div>
-            <div class="modal-body" style="font-size:13px; padding:0;">
+            <div class="modal-body" style="font-size:0.8125rem; padding:0;">
                 <div style="display:flex; gap:20px; padding:20px; border-bottom:1px solid #eee; align-items:flex-start;">
                     <div style="flex-shrink:0; text-align:center; width:90px;">
                         <div id="spPhotoWrap" style="width:90px; height:100px; border:1px solid #ddd; border-radius:4px; overflow:hidden; display:flex; align-items:center; justify-content:center; background:#f5f5f5; margin-bottom:6px;">
@@ -383,15 +351,15 @@ $current_page = 'students';
                         <div id="spStatusBadge"></div>
                     </div>
                     <div style="flex:1;">
-                        <div style="font-size:15px; font-weight:700; color:#333;" id="spName"></div>
-                        <div style="font-size:12px; color:#888; margin-top:2px;" id="spStudentNum"></div>
-                        <div style="font-size:13px; color:#555; margin-top:6px;" id="spCourse"></div>
-                        <div style="font-size:12px; color:#888; margin-top:2px;" id="spEmail"></div>
-                        <div style="font-size:12px; color:#888;" id="spMobile"></div>
+                        <div style="font-size:0.9375rem; font-weight:700; color:#333;" id="spName"></div>
+                        <div style="font-size:0.75rem; color:#888; margin-top:2px;" id="spStudentNum"></div>
+                        <div style="font-size:0.8125rem; color:#555; margin-top:6px;" id="spCourse"></div>
+                        <div style="font-size:0.75rem; color:#888; margin-top:2px;" id="spEmail"></div>
+                        <div style="font-size:0.75rem; color:#888;" id="spMobile"></div>
                     </div>
                 </div>
                 <div style="padding:16px 20px;">
-                    <table style="width:100%; font-size:13px; border-collapse:collapse;">
+                    <table style="width:100%; font-size:0.8125rem; border-collapse:collapse;">
                         <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555; width:180px;">Date of Birth</td><td id="spDob"></td></tr>
                         <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">Address</td><td id="spAddress"></td></tr>
                         <tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:7px 0; font-weight:600; color:#555;">Year Admitted</td><td id="spYear"></td></tr>
@@ -414,11 +382,11 @@ $current_page = 'students';
 <div class="modal fade" id="studentConfirmModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header" id="studentConfirmHeader" style="background:#e74c3c; color:white;">
+            <div class="modal-header" id="studentConfirmHeader" style="background:var(--status-danger); color:white;">
                 <h6 class="modal-title"><i class="fas fa-exclamation-triangle me-2"></i>Confirm Action</h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" style="filter:invert(1);"></button>
             </div>
-            <div class="modal-body" style="font-size:13px;">
+            <div class="modal-body" style="font-size:0.8125rem;">
                 <p id="studentConfirmMsg" class="mb-0"></p>
             </div>
             <form method="POST" id="studentConfirmForm">
@@ -428,7 +396,7 @@ $current_page = 'students';
                 <input type="hidden" name="verify_action" id="scVerifyAction">
                 <div class="modal-footer">
                     <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" id="scSubmitBtn" class="btn btn-sm" style="background:#e74c3c; color:white; border:none;">Confirm</button>
+                    <button type="submit" id="scSubmitBtn" class="btn btn-sm" style="background:var(--status-danger); color:white; border:none;">Confirm</button>
                 </div>
             </form>
         </div>
@@ -438,22 +406,22 @@ $current_page = 'students';
 <div class="modal fade" id="studentResetModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header" style="background:var(--sa-color); color:white;">
+            <div class="modal-header" style="background:var(--pup-maroon); color:white;">
                 <h6 class="modal-title"><i class="fas fa-key me-2"></i>Reset Student Password</h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" style="filter:invert(1);"></button>
             </div>
             <form method="POST">
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="reset_student_password">
-                <div class="modal-body" style="font-size:13px;">
+                <div class="modal-body" style="font-size:0.8125rem;">
                     <input type="hidden" name="student_id" id="srStudentId">
                     <p class="mb-3">Resetting password for: <strong id="srStudentName"></strong></p>
-                    <label style="font-size:12px; font-weight:600; color:#555; margin-bottom:3px; display:block;">New Password <span style="color:var(--pup-red);">*</span></label>
+                    <label style="font-size:0.75rem; font-weight:600; color:#555; margin-bottom:3px; display:block;">New Password <span style="color:var(--pup-red);">*</span></label>
                     <div style="position:relative;">
                         <input type="password" name="new_password" id="srPass" class="form-control" placeholder="New Password" required autocomplete="new-password">
-                        <i class="fas fa-eye" id="srToggle" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;color:#aaa;font-size:13px;"></i>
+                        <i class="fas fa-eye" id="srToggle" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;color:#aaa;font-size:0.8125rem;"></i>
                     </div>
-                    <ul style="list-style:none; padding:8px 0 0; margin:0; font-size:12px;">
+                    <ul style="list-style:none; padding:8px 0 0; margin:0; font-size:0.75rem;">
                         <li id="sr-len"><i class="fas fa-circle-xmark me-1" style="color:#aaa;"></i><span style="color:#aaa;">At least 8 characters</span></li>
                         <li id="sr-upper"><i class="fas fa-circle-xmark me-1" style="color:#aaa;"></i><span style="color:#aaa;">At least 1 uppercase letter</span></li>
                         <li id="sr-lower"><i class="fas fa-circle-xmark me-1" style="color:#aaa;"></i><span style="color:#aaa;">At least 1 lowercase letter</span></li>
@@ -462,7 +430,7 @@ $current_page = 'students';
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-sm" style="background:var(--sa-color); color:white; border:none;">
+                    <button type="submit" class="btn btn-sm btn-pup">
                         <i class="fas fa-save me-1"></i> Reset Password
                     </button>
                 </div>
@@ -486,31 +454,18 @@ function openStudentProfile(s) {
     document.getElementById('spStatusBadge').innerHTML = '<span class="badge bg-' + (vsMap[s.verification_status] || 'secondary') + '">' + (s.verification_status || '') + '</span>';
     document.getElementById('spName').textContent       = (s.last_name + ', ' + s.first_name + (s.middle_name && s.middle_name.toUpperCase() !== 'N/A' ? ' ' + s.middle_name : '')).toUpperCase();
     document.getElementById('spStudentNum').textContent = s.student_number || 'N/A';
-    document.getElementById('spCourse').textContent     = s.course || '—';
-    document.getElementById('spEmail').textContent      = s.email || '—';
-    document.getElementById('spMobile').textContent     = s.mobile_number || '—';
-    document.getElementById('spDob').textContent        = s.date_of_birth || '—';
-    document.getElementById('spAddress').textContent    = s.address || '—';
-    document.getElementById('spYear').textContent       = s.year_admitted || '—';
-    document.getElementById('spGrad').textContent       = s.date_of_graduation || '—';
-    document.getElementById('spAdmitted').textContent   = s.admitted_as || '—';
-    document.getElementById('spProgram').textContent    = s.program_status || '—';
-    document.getElementById('spHS').textContent         = s.high_school ? (s.high_school + (s.hs_year_grad ? ' (' + s.hs_year_grad + ')' : '')) : '—';
-    document.getElementById('spElem').textContent       = s.elementary ? (s.elementary + (s.elem_year_grad ? ' (' + s.elem_year_grad + ')' : '')) : '—';
-    document.getElementById('spReg').textContent        = s.created_at ? s.created_at.substring(0, 10) : '—';
-    new bootstrap.Modal(document.getElementById('studentProfileModal')).show();
-}
-    document.getElementById('spCourse').textContent     = s.course || 'â€”';
-    document.getElementById('spEmail').textContent      = s.email || 'â€”';
-    document.getElementById('spMobile').textContent     = s.mobile_number || 'â€”';
-    document.getElementById('spDob').textContent        = s.date_of_birth || 'â€”';
-    document.getElementById('spAddress').textContent    = s.address || 'â€”';
-    document.getElementById('spYear').textContent       = s.year_admitted || 'â€”';
-    document.getElementById('spAdmitted').textContent   = s.admitted_as || 'â€”';
-    document.getElementById('spProgram').textContent    = s.program_status || 'â€”';
-    document.getElementById('spHS').textContent         = s.high_school ? (s.high_school + (s.hs_year_grad ? ' (' + s.hs_year_grad + ')' : '')) : 'â€”';
-    document.getElementById('spElem').textContent       = s.elementary ? (s.elementary + (s.elem_year_grad ? ' (' + s.elem_year_grad + ')' : '')) : 'â€”';
-    document.getElementById('spReg').textContent        = s.created_at ? s.created_at.substring(0, 10) : 'â€”';
+    document.getElementById('spCourse').textContent     = s.course || '\u2014';
+    document.getElementById('spEmail').textContent      = s.email || '\u2014';
+    document.getElementById('spMobile').textContent     = s.mobile_number || '\u2014';
+    document.getElementById('spDob').textContent        = s.date_of_birth || '\u2014';
+    document.getElementById('spAddress').textContent    = s.address || '\u2014';
+    document.getElementById('spYear').textContent       = s.year_admitted || '\u2014';
+    document.getElementById('spGrad').textContent       = s.date_of_graduation || '\u2014';
+    document.getElementById('spAdmitted').textContent   = s.admitted_as || '\u2014';
+    document.getElementById('spProgram').textContent    = s.program_status || '\u2014';
+    document.getElementById('spHS').textContent         = s.high_school ? (s.high_school + (s.hs_year_grad ? ' (' + s.hs_year_grad + ')' : '')) : '\u2014';
+    document.getElementById('spElem').textContent       = s.elementary ? (s.elementary + (s.elem_year_grad ? ' (' + s.elem_year_grad + ')' : '')) : '\u2014';
+    document.getElementById('spReg').textContent        = s.created_at ? s.created_at.substring(0, 10) : '\u2014';
     new bootstrap.Modal(document.getElementById('studentProfileModal')).show();
 }
 
@@ -522,11 +477,11 @@ function openStudentConfirm(id, action, name) {
         approve:        'Approve the account of <strong>' + name + '</strong>? They will receive an email notification and will be able to log in.',
         reject:         'Reject the account of <strong>' + name + '</strong>? They will receive an email notification and will not be able to log in.',
     };
-    const colors = { deactivate:'#e74c3c', reactivate:'#27ae60', delete_student:'#8B0000', approve:'#27ae60', reject:'#e74c3c' };
+    const colors = { deactivate:'var(--status-danger)', reactivate:'var(--status-success)', delete_student:'var(--pup-maroon)', approve:'var(--status-success)', reject:'var(--status-danger)' };
     document.getElementById('studentConfirmMsg').innerHTML  = msgs[action] || 'Are you sure?';
-    document.getElementById('studentConfirmHeader').style.background = colors[action] || '#e74c3c';
+    document.getElementById('studentConfirmHeader').style.background = colors[action] || 'var(--status-danger)';
     document.getElementById('scStudentId').value            = id;
-    document.getElementById('scSubmitBtn').style.background = colors[action] || '#e74c3c';
+    document.getElementById('scSubmitBtn').style.background = colors[action] || 'var(--status-danger)';
     // approve/reject use verify_action field; all others use action field
     if (action === 'approve' || action === 'reject') {
         document.getElementById('scVerifyAction').value = action;
@@ -555,9 +510,9 @@ document.getElementById('srToggle')?.addEventListener('click', function() {
 function setSrReq(id, ok) {
     const el = document.getElementById(id); if (!el) return;
     const ic = el.querySelector('i'), sp = el.querySelector('span');
-    el.style.color = ok ? '#27ae60' : '#aaa';
-    if (ic) { ic.className = (ok ? 'fas fa-circle-check' : 'fas fa-circle-xmark') + ' me-1'; ic.style.color = ok ? '#27ae60' : '#aaa'; }
-    if (sp) sp.style.color = ok ? '#27ae60' : '#aaa';
+    el.style.color = ok ? 'var(--status-success)' : 'var(--text-muted)';
+    if (ic) { ic.className = (ok ? 'fas fa-circle-check' : 'fas fa-circle-xmark') + ' me-1'; ic.style.color = ok ? 'var(--status-success)' : 'var(--text-muted)'; }
+    if (sp) sp.style.color = ok ? 'var(--status-success)' : 'var(--text-muted)';
 }
 function checkSrComplexity() {
     const v = document.getElementById('srPass')?.value || '';

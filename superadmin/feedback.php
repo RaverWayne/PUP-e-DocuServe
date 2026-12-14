@@ -74,55 +74,19 @@ $current_page = 'feedback';
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --sa-color: #6D1A1A; }
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
-        .sidebar { position: fixed; top: 0; left: 0; width: 230px; height: 100vh; background: #0d0d0d; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
-        .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 10px; }
-        .sidebar-brand img { height: 36px; }
-        .sidebar-brand-text { font-size: 12px; font-weight: 700; line-height: 1.3; color: white; }
-        .sidebar-brand-text span { display: block; font-size: 10px; font-weight: 400; opacity: 0.7; }
-        .sidebar-role { padding: 10px 16px; background: var(--sa-color); font-size: 11px; font-weight: 600; text-transform: uppercase; }
-        .sidebar-nav { flex: 1; padding: 10px 0; }
-        .sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 9px 16px; color: #bbb; text-decoration: none; font-size: 12px; transition: all 0.2s; }
-        .sidebar-nav a:hover { background: #1a1a1a; color: white; }
-        .sidebar-nav a.active { background: var(--sa-color); color: white; }
-        .sidebar-nav a i { width: 16px; text-align: center; font-size: 12px; }
-        .sidebar-nav .nav-section { padding: 10px 16px 4px; font-size: 10px; color: #555; text-transform: uppercase; letter-spacing: 1px; }
-        .sidebar-footer { padding: 12px 16px; border-top: 1px solid #222; font-size: 12px; color: #777; }
-        .main-content { margin-left: 230px; min-height: 100vh; display: flex; flex-direction: column; }
-        .topbar { background: white; border-bottom: 1px solid #ddd; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 99; }
-        .topbar-title { font-size: 15px; font-weight: 700; color: #333; }
-        .page-content { padding: 24px; flex: 1; }
-        .section-card { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px; }
-        .section-header { background: #f5f5f5; padding: 12px 18px; font-weight: 700; font-size: 13px; color: #333; border-bottom: 1px solid #eee; }
-        .section-body { padding: 18px 20px; }
-        .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        .data-table th { padding: 9px 12px; font-weight: 600; color: #555; border-bottom: 1px solid #eee; background: #f8f8f8; font-size: 12px; }
-        .data-table td { padding: 9px 12px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
-        .data-table tbody tr:hover { background: #fafafa; }
-        .data-table tbody tr:last-child td { border-bottom: none; }
-        .form-label { font-size: 12px; font-weight: 600; color: #555; margin-bottom: 3px; }
-        .form-control, .form-select { font-size: 12px; border: 1px solid #ccc; border-radius: 4px; padding: 5px 9px; height: 31px; }
-        .form-control:focus, .form-select:focus { border-color: var(--sa-color); box-shadow: 0 0 0 2px rgba(26,35,126,0.1); }
-        .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
-        .btn-filter { background: var(--sa-color); color: white; border: none; padding: 5px 14px; border-radius: 4px; font-size: 12px; cursor: pointer; height: 31px; }
-        .btn-filter:hover { background: #531313; }
-        .type-tabs { display: flex; gap: 6px; margin-bottom: 16px; }
-        .type-tab { padding: 7px 18px; border-radius: 4px; font-size: 13px; font-weight: 600; text-decoration: none; border: 1px solid #ccc; color: #555; background: #f0f0f0; }
-        .type-tab.active { background: var(--sa-color); color: white; border-color: var(--sa-color); }
-        .stat-cards { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 20px; }
-        .stat-card { flex: 1; min-width: 150px; background: white; border: 1px solid #eee; border-radius: 8px; padding: 16px 20px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
-        .stat-num { font-size: 28px; font-weight: 700; color: var(--sa-color); }
-        .stat-label { font-size: 12px; color: #888; margin-top: 4px; }
-        .avg-bar { height: 8px; border-radius: 4px; background: #e0e0e0; margin-top: 4px; }
-        .avg-bar-fill { height: 100%; border-radius: 4px; background: var(--sa-color); transition: width 0.3s; }
-        .stars { color: #f39c12; font-size: 12px; }
-        .resp-card { background: white; border: 1px solid #eee; border-radius: 6px; padding: 14px 18px; margin-bottom: 10px; }
-        .resp-meta { font-size: 11px; color: #aaa; margin-bottom: 8px; display: flex; gap: 10px; flex-wrap: wrap; }
-        .resp-meta span { display: flex; align-items: center; gap: 4px; }
-        .resp-comment { font-size: 13px; color: #444; font-style: italic; border-left: 3px solid #ddd; padding-left: 10px; margin-top: 6px; }
-        .footer-admin { background: white; border-top: 1px solid #eee; padding: 12px 24px; text-align: center; font-size: 12px; color: #aaa; }
-
+        .type-tabs { display: flex; gap: 0.375rem; margin-bottom: 1rem; }
+        .type-tab { padding: 0.4375rem 1.125rem; border-radius: var(--radius-control); font-size: 0.8125rem; font-weight: 600; text-decoration: none; border: 1px solid var(--border); color: var(--text-muted); background: var(--surface-page); }
+        .type-tab.active { background: var(--pup-maroon); color: #fff; border-color: var(--pup-maroon); }
+        .btn-filter { background: var(--pup-maroon); color: #fff; border: none; padding: 0.3125rem 0.875rem; border-radius: var(--radius-control); font-size: 0.75rem; cursor: pointer; height: 1.9375rem; }
+        .btn-filter:hover { background: var(--pup-maroon-dark); }
+        .stat-cards { display: flex; gap: 0.875rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+        .avg-bar { height: 0.5rem; border-radius: 0.25rem; background: var(--border); margin-top: 0.25rem; }
+        .avg-bar-fill { height: 100%; border-radius: 0.25rem; background: var(--pup-maroon); transition: width 0.3s; }
+        .stars { color: var(--pup-gold); font-size: 0.75rem; }
+        .resp-card { background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 0.875rem 1.125rem; margin-bottom: 0.625rem; }
+        .resp-meta { font-size: 0.6875rem; color: var(--text-muted); margin-bottom: 0.5rem; display: flex; gap: 0.625rem; flex-wrap: wrap; }
+        .resp-meta span { display: flex; align-items: center; gap: 0.25rem; }
+        .resp-comment { font-size: 0.8125rem; color: var(--text); font-style: italic; border-left: 0.1875rem solid var(--border); padding-left: 0.625rem; margin-top: 0.375rem; }
         @media (max-width: 768px) {
             .sidebar { transform: translateX(-100%); transition: transform 0.25s ease; }
             .sidebar.open { transform: translateX(0); }
@@ -130,13 +94,13 @@ $current_page = 'feedback';
         }
     </style>
 </head>
-<body>
+<body class="app-shell">
 
 <?php include 'sidebar.php'; ?>
 
 <div class="main-content">
     <div class="topbar">
-        <div class="topbar-title"><i class="fas fa-star me-2" style="color:var(--sa-color);"></i>Feedback</div>
+        <div class="topbar-title"><i class="fas fa-star me-2" style="color:var(--pup-maroon);"></i>Feedback</div>
         <?php $account_href = 'account_settings.php'; include __DIR__ . '/../includes/admin_topbar.php'; ?>
     </div>
 
@@ -185,7 +149,7 @@ $current_page = 'feedback';
         <!-- Per-question averages -->
         <?php if (!empty($averages)): ?>
         <div class="section-card">
-            <div class="section-header"><i class="fas fa-chart-bar me-2" style="color:var(--sa-color);"></i>Average Ratings by Question</div>
+            <div class="section-header"><i class="fas fa-chart-bar me-2" style="color:var(--pup-maroon);"></i>Average Ratings by Question</div>
             <div class="section-body" style="padding:0;">
                 <table class="data-table">
                     <thead>
@@ -202,7 +166,7 @@ $current_page = 'feedback';
                         <tr>
                             <td style="color:#aaa;"><?= $i + 1 ?></td>
                             <td><?= htmlspecialchars($avg['question_text']) ?></td>
-                            <td style="text-align:center; font-weight:700; color:var(--sa-color);">
+                            <td style="text-align:center; font-weight:700; color:var(--pup-maroon);">
                                 <?= number_format($avg['avg_rating'], 2) ?>
                             </td>
                             <td>
@@ -222,7 +186,7 @@ $current_page = 'feedback';
         <!-- Individual responses (anonymous) -->
         <div class="section-card">
             <div class="section-header">
-                <i class="fas fa-comments me-2" style="color:var(--sa-color);"></i>
+                <i class="fas fa-comments me-2" style="color:var(--pup-maroon);"></i>
                 Individual Responses
                 <span style="font-weight:400; font-size:12px; color:#888; margin-left:8px;">(<?= $total_count ?> total — anonymous)</span>
             </div>
@@ -260,7 +224,7 @@ $current_page = 'feedback';
                             <span><i class="fas fa-file-alt me-1"></i><?= htmlspecialchars($resp['documents']) ?></span>
                             <?php endif; ?>
                             <?php if ($resp_avg): ?>
-                            <span style="color:var(--sa-color); font-weight:600;">
+                            <span style="color:var(--pup-maroon); font-weight:600;">
                                 <i class="fas fa-star me-1"></i>Avg: <?= $resp_avg ?> / 5
                             </span>
                             <?php endif; ?>
@@ -286,9 +250,7 @@ $current_page = 'feedback';
 
     </div>
 
-    <div class="footer-admin">
-        &copy; <?= date('Y') ?> Polytechnic University of the Philippines &ndash; Biñan Campus | PUP e-DocuServe Super Admin
-    </div>
+    <?php include '../includes/footer_admin.php'; ?>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>

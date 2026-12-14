@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'deact
     if ($activeReqs->fetchColumn() > 0) {
         $error = "Cannot deactivate: this student has active requests in progress.";
     } else {
-        $pdo->prepare("UPDATE users SET verification_status = 'Rejected' WHERE id = ?")->execute([$target_id]);
+        $pdo->prepare("UPDATE users SET verification_status = 'Deactivated' WHERE id = ?")->execute([$target_id]);
         $pdo->prepare("INSERT INTO system_logs (action, performed_by, performed_by_id, performed_by_role, target) VALUES (?, ?, ?, ?, ?)")
             ->execute(["Deactivated student account", $admin_name, $admin_id, $admin_role, "User ID $target_id"]);
         $success = "Student account deactivated.";
@@ -114,7 +114,7 @@ $search       = trim($_GET['search'] ?? '');
 $filter_course = trim($_GET['course'] ?? '');
 $filter_year   = trim($_GET['year'] ?? '');
 $filter_vstatus = trim($_GET['vstatus'] ?? '');
-$sort           = trim($_GET['sort'] ?? 'oldest');
+$sort           = trim($_GET['sort'] ?? 'newest');
 
 $where  = ["verification_status != 'Deleted'"];
 $params = [];
@@ -145,7 +145,7 @@ $sortOptions = [
     'az'     => 'last_name ASC, first_name ASC',
     'za'     => 'last_name DESC, first_name DESC',
 ];
-$orderBy = $sortOptions[$sort] ?? $sortOptions['oldest'];
+$orderBy = $sortOptions[$sort] ?? $sortOptions['newest'];
 
 $stmt = $pdo->prepare("SELECT * FROM users $whereSQL ORDER BY $orderBy");
 $stmt->execute($params);
@@ -164,11 +164,11 @@ $years   = $pdo->query("SELECT DISTINCT year_admitted FROM users WHERE year_admi
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; }
         /* Page-specific: verification status badge colors */
-        .vs-pending  { background: var(--pup-gold); color: var(--text); }
-        .vs-active   { background: var(--status-success); color: white; }
-        .vs-rejected { background: var(--status-danger); color: white; }
+        .vs-pending      { background: var(--pup-gold); color: var(--text); }
+        .vs-active       { background: var(--status-success); color: white; }
+        .vs-rejected     { background: var(--status-danger); color: white; }
+        .vs-deactivated  { background: var(--text-muted); color: white; }
         /* Page-specific: small action button variants */
         .btn-disable { background: var(--status-danger); color: white; }
         .btn-enable  { background: var(--status-success); color: white; }
@@ -201,18 +201,19 @@ $years   = $pdo->query("SELECT DISTINCT year_admitted FROM users WHERE year_admi
             </div>
 
             <form method="GET" action="">
-                <div class="filter-bar">
+                <div class="filter-bar filter-bar-unified">
                     <input type="text" name="search" placeholder="Search name, student no., email..."
-                        value="<?= htmlspecialchars($search) ?>" style="width:220px;">
+                        value="<?= htmlspecialchars($search) ?>" class="form-control search-input">
 
-                    <select name="vstatus">
+                    <select name="vstatus" class="form-select">
                         <option value="">All Statuses</option>
                         <option value="Pending Verification" <?= $filter_vstatus === 'Pending Verification' ? 'selected' : '' ?>>Pending Verification</option>
                         <option value="Active"               <?= $filter_vstatus === 'Active'               ? 'selected' : '' ?>>Active</option>
                         <option value="Rejected"             <?= $filter_vstatus === 'Rejected'             ? 'selected' : '' ?>>Rejected</option>
+                        <option value="Deactivated"          <?= $filter_vstatus === 'Deactivated'          ? 'selected' : '' ?>>Deactivated</option>
                     </select>
 
-                    <select name="course">
+                    <select name="course" class="form-select">
                         <option value="">All Courses</option>
                         <?php foreach ($courses as $c): ?>
                             <option value="<?= htmlspecialchars($c) ?>" <?= $filter_course === $c ? 'selected' : '' ?>>
@@ -221,22 +222,22 @@ $years   = $pdo->query("SELECT DISTINCT year_admitted FROM users WHERE year_admi
                         <?php endforeach; ?>
                     </select>
 
-                    <select name="year">
+                    <select name="year" class="form-select">
                         <option value="">All Years Admitted</option>
                         <?php foreach ($years as $y): ?>
                             <option value="<?= $y ?>" <?= $filter_year == $y ? 'selected' : '' ?>><?= $y ?></option>
                         <?php endforeach; ?>
                     </select>
 
-                    <select name="sort">
+                    <select name="sort" class="form-select">
                         <option value="oldest" <?= $sort === 'oldest' ? 'selected' : '' ?>>First to Latest</option>
                         <option value="newest" <?= $sort === 'newest' ? 'selected' : '' ?>>Latest to First</option>
                         <option value="az"     <?= $sort === 'az'     ? 'selected' : '' ?>>Name A to Z</option>
                         <option value="za"     <?= $sort === 'za'     ? 'selected' : '' ?>>Name Z to A</option>
                     </select>
 
-                    <button type="submit"><i class="fas fa-search me-1"></i>Filter</button>
-                    <a href="students.php" class="clear"><i class="fas fa-times me-1"></i>Clear</a>
+                    <button type="submit" class="btn btn-pup"><i class="fas fa-search me-1"></i>Filter</button>
+                    <a href="students.php" class="btn-clear-filter"><i class="fas fa-times me-1"></i>Clear</a>
                 </div>
             </form>
 
@@ -271,7 +272,12 @@ $years   = $pdo->query("SELECT DISTINCT year_admitted FROM users WHERE year_admi
                             <td>
                                 <?php
                                 $vs    = $s['verification_status'] ?? 'Pending Verification';
-                                $vscls = ($vs === 'Active') ? 'vs-active' : (($vs === 'Rejected') ? 'vs-rejected' : 'vs-pending');
+                                $vscls = match($vs) {
+                                    'Active'      => 'vs-active',
+                                    'Rejected'    => 'vs-rejected',
+                                    'Deactivated' => 'vs-deactivated',
+                                    default       => 'vs-pending',
+                                };
                                 ?>
                                 <span class="badge <?= $vscls ?>"><?= htmlspecialchars($vs) ?></span>
                             </td>
@@ -320,9 +326,7 @@ $years   = $pdo->query("SELECT DISTINCT year_admitted FROM users WHERE year_admi
         </div>
     </div>
 
-    <div class="footer-admin">
-        © <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus | PUP e-DocuServe Admin
-    </div>
+    <?php include '../includes/footer_admin.php'; ?>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
@@ -423,7 +427,7 @@ $years   = $pdo->query("SELECT DISTINCT year_admitted FROM users WHERE year_admi
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-sm" style="background:var(--pup-maroon); color:white; border:none;">
+                    <button type="submit" class="btn btn-sm btn-pup">
                         <i class="fas fa-save me-1"></i> Reset Password
                     </button>
                 </div>

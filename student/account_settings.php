@@ -66,61 +66,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --pup-gold: #FFD700; }
+        :root { --pup-red: #6D1A1A; }
 
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; }
-
-        .navbar-pup {
-            background-color: var(--pup-red); padding: 8px 20px;
-            display: flex; justify-content: space-between; align-items: center;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.3); position: sticky; top: 0; z-index: 999;
-        }
-        .navbar-pup .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-        .navbar-pup .brand img { height: 38px; }
-        .navbar-pup .brand-text { color: white; font-size: 13px; font-weight: 600; line-height: 1.3; }
-        .navbar-pup .brand-text span { display: block; font-size: 11px; font-weight: 400; opacity: 0.85; }
-        .dropdown-toggle { background: none; border: none; color: white; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
-        .dropdown-toggle:focus { box-shadow: none; }
-
-        .tabs-bar { background: white; border-bottom: 1px solid #ddd; padding: 0 20px; }
-        .tabs-bar .nav-tabs { border-bottom: none; }
-        .tabs-bar .nav-link {
-            color: #555; font-size: 13px; padding: 12px 16px;
-            border: none; border-bottom: 3px solid transparent;
-            border-radius: 0; text-decoration: none;
-            display: flex; align-items: center; gap: 6px;
-        }
-        .tabs-bar .nav-link:hover { color: var(--pup-red); }
-        .tabs-bar .nav-link.active { color: var(--pup-red); border-bottom-color: var(--pup-red); font-weight: 600; }
+        body { font-size: 13px; }
 
         .content-wrapper { max-width: 960px; margin: 24px auto; padding: 0 16px 40px; }
 
-        .section-card { background: white; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 16px; overflow: hidden; }
-        .section-header { background: #e8e8e8; padding: 10px 16px; font-weight: 600; font-size: 13px; color: #333; border-bottom: 1px solid #ddd; }
         .section-body { padding: 20px; }
 
         .form-label { font-size: 12px; font-weight: 600; color: #555; margin-bottom: 4px; }
         .form-control { font-size: 13px; border-radius: 4px; border: 1px solid #ccc; padding: 7px 10px; }
         .form-control:focus { border-color: var(--pup-red); box-shadow: 0 0 0 2px rgba(139,0,0,0.1); }
-
-        .password-wrapper { position: relative; }
-        .password-wrapper .toggle-pass {
-            position: absolute; right: 10px; top: 50%;
-            transform: translateY(-50%); cursor: pointer;
-            color: #aaa; font-size: 13px; background: none; border: none; padding: 0;
-            z-index: 5;
-        }
-        .password-wrapper .toggle-pass:hover { color: var(--pup-red); }
-        .password-wrapper .form-control { padding-right: 36px; }
-
-        .pwd-checklist { list-style: none; padding: 8px 12px; margin-top: 8px; margin-bottom: 0; font-size: 11px; background: #fafafa; border: 1px solid #eee; border-radius: 4px; }
-        .pwd-req { margin-bottom: 4px; display: flex; align-items: center; gap: 6px; color: #777; transition: all 0.2s; }
-        .pwd-req:last-child { margin-bottom: 0; }
-        .pwd-req.valid { color: #27ae60; font-weight: 600; }
-        .pwd-req.valid i { color: #27ae60; }
-        .pwd-req.invalid { color: #888; }
-        .pwd-req.invalid i { color: #bbb; }
 
         .btn-submit {
             background: var(--pup-red); color: white; border: none;
@@ -128,16 +86,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             font-weight: 600; cursor: pointer; transition: background 0.2s;
         }
         .btn-submit:hover { background: #8B2020; }
-
-        .footer-pup {
-            background: #f8f8f8; border-top: 1px solid #ddd;
-            padding: 12px 20px; text-align: center;
-            font-size: 12px; color: #666; margin-top: 20px;
-        }
-        .footer-pup a { color: var(--pup-red); text-decoration: none; }
     </style>
 </head>
-<body>
+<body class="app-shell">
 
 <nav class="navbar-pup">
     <a href="index.php" class="brand">

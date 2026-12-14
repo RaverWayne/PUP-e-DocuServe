@@ -49,29 +49,29 @@ $queue = $pdo->query("
 
     <div class="page-content">
         <div class="stats-grid">
-            <div class="stat-card accent-gold">
-                <div class="stat-icon"><i class="fas fa-hourglass-half"></i></div>
+            <div class="stat-card stat-card-payment">
+                <div class="stat-icon stat-icon-payment icon-chip--solid"><i class="fas fa-hourglass-half"></i></div>
                 <div>
                     <div style="font-size:1.5rem;font-weight:700;"><?= $reviewCount ?></div>
                     <div style="font-size:0.78rem;color:var(--text-muted);">For Cashier Review</div>
                 </div>
             </div>
-            <div class="stat-card">
-                <div class="stat-icon"><i class="fas fa-clock"></i></div>
+            <div class="stat-card stat-card-submitted">
+                <div class="stat-icon stat-icon-submitted icon-chip--solid"><i class="fas fa-clock"></i></div>
                 <div>
                     <div style="font-size:1.5rem;font-weight:700;"><?= $awaitingCount ?></div>
                     <div style="font-size:0.78rem;color:var(--text-muted);">Awaiting Payment</div>
                 </div>
             </div>
-            <div class="stat-card accent-gold">
-                <div class="stat-icon"><i class="fas fa-check-circle"></i></div>
+            <div class="stat-card stat-card-ready">
+                <div class="stat-icon stat-icon-ready icon-chip--solid"><i class="fas fa-check-circle"></i></div>
                 <div>
                     <div style="font-size:1.5rem;font-weight:700;"><?= $verifiedToday ?></div>
                     <div style="font-size:0.78rem;color:var(--text-muted);">Verified Today</div>
                 </div>
             </div>
-            <div class="stat-card">
-                <div class="stat-icon"><i class="fas fa-receipt"></i></div>
+            <div class="stat-card stat-card-claimed">
+                <div class="stat-icon stat-icon-claimed icon-chip--solid"><i class="fas fa-receipt"></i></div>
                 <div>
                     <div style="font-size:1.5rem;font-weight:700;"><?= $totalVerified ?></div>
                     <div style="font-size:0.78rem;color:var(--text-muted);">Total Cashier Verified</div>

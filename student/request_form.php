@@ -304,26 +304,10 @@ if (isset($_GET['pdf'])) {
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
         :root { --pup-red: #6D1A1A; }
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; }
-
-        /* ── Navbar ── */
-        .navbar-pup { background: var(--pup-red); padding: 8px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 6px rgba(0,0,0,0.3); position: sticky; top: 0; z-index: 999; }
-        .navbar-pup .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-        .navbar-pup .brand img { height: 38px; }
-        .navbar-pup .brand-text { color: white; font-size: 13px; font-weight: 600; line-height: 1.3; }
-        .navbar-pup .brand-text span { display: block; font-size: 11px; font-weight: 400; opacity: 0.85; }
-        .dropdown-toggle { background: none; border: none; color: white; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
-        .dropdown-toggle:focus { box-shadow: none; }
-
-        /* ── Tabs ── */
-        .tabs-bar { background: white; border-bottom: 1px solid #ddd; padding: 0 20px; }
-        .tabs-bar .nav-tabs { border-bottom: none; overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-        .tabs-bar .nav-tabs::-webkit-scrollbar { display: none; }
-        .tabs-bar .nav-link { color: #555; font-size: 13px; padding: 12px 16px; border: none; border-bottom: 3px solid transparent; border-radius: 0; text-decoration: none; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-        .tabs-bar .nav-link:hover { color: var(--pup-red); }
-        .tabs-bar .nav-link.active { color: var(--pup-red); border-bottom-color: var(--pup-red); font-weight: 600; }
+        body { font-size: 13px; }
 
         /* ── Page layout ── */
         .page-wrapper { max-width: 560px; margin: 24px auto; padding: 0 16px 40px; }
@@ -413,8 +397,6 @@ if (isset($_GET['pdf'])) {
         .rf-gen { text-align: right; font-size: 9px; color: #aaa; margin-top: 8px; }
 
         /* Footer */
-        .footer-pup { background: #f8f8f8; border-top: 1px solid #ddd; padding: 12px 20px; text-align: center; font-size: 12px; color: #666; }
-        .footer-pup a { color: var(--pup-red); text-decoration: none; }
 
         @media print {
             body { background: white; }
@@ -424,7 +406,7 @@ if (isset($_GET['pdf'])) {
         }
     </style>
 </head>
-<body>
+<body class="app-shell">
 <?php $embedMode = !empty($CASHIER_EMBED) || !empty($_GET['embed']); ?>
 <?php if (!$embedMode): ?>
 <nav class="navbar-pup">

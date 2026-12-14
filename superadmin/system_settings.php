@@ -101,46 +101,16 @@ $current_page = 'settings';
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --sa-color: #6D1A1A; }
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
-        .sidebar { position: fixed; top: 0; left: 0; width: 230px; height: 100vh; background: #0d0d0d; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
-        .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 10px; }
-        .sidebar-brand img { height: 36px; }
-        .sidebar-brand-text { font-size: 12px; font-weight: 700; line-height: 1.3; color: white; }
-        .sidebar-brand-text span { display: block; font-size: 10px; font-weight: 400; opacity: 0.7; }
-        .sidebar-role { padding: 10px 16px; background: var(--sa-color); font-size: 11px; font-weight: 600; text-transform: uppercase; }
-        .sidebar-nav { flex: 1; padding: 10px 0; }
-        .sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 9px 16px; color: #bbb; text-decoration: none; font-size: 12px; transition: all 0.2s; }
-        .sidebar-nav a:hover { background: #1a1a1a; color: white; }
-        .sidebar-nav a.active { background: var(--sa-color); color: white; }
-        .sidebar-nav a i { width: 16px; text-align: center; font-size: 12px; }
-        .sidebar-nav .nav-section { padding: 10px 16px 4px; font-size: 10px; color: #555; text-transform: uppercase; letter-spacing: 1px; }
-        .sidebar-footer { padding: 12px 16px; border-top: 1px solid #222; font-size: 12px; color: #777; }
-        .sidebar-footer a { color: #f66; text-decoration: none; }
-        .main-content { margin-left: 230px; min-height: 100vh; display: flex; flex-direction: column; }
-        .topbar { background: white; border-bottom: 1px solid #ddd; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 99; }
-        .topbar-title { font-size: 15px; font-weight: 700; color: #333; }
-        .topbar-user { font-size: 12px; color: #666; }
-        .topbar-user strong { color: var(--sa-color); }
-        .page-content { padding: 24px; flex: 1; max-width: 780px; }
-        .section-card { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px; }
-        .section-header { background: #f5f5f5; padding: 12px 18px; font-weight: 700; font-size: 13px; color: #333; border-bottom: 1px solid #eee; }
-        .section-body { padding: 20px; }
-        .form-label { font-size: 12px; font-weight: 600; color: #555; margin-bottom: 3px; }
-        .form-control, .form-select { font-size: 13px; border: 1px solid #ccc; border-radius: 4px; padding: 7px 10px; }
-        .form-control:focus, .form-select:focus { border-color: var(--sa-color); box-shadow: 0 0 0 2px rgba(26,35,126,0.1); }
-        .btn-save { background: var(--sa-color); color: white; border: none; padding: 10px 32px; border-radius: 4px; font-size: 13px; font-weight: 600; cursor: pointer; }
-        .btn-save:hover { background: #531313; }
-        .maintenance-box { background: #fff3cd; border: 1px solid #ffc107; border-radius: 6px; padding: 14px 16px; margin-bottom: 16px; font-size: 13px; color: #856404; }
-        .footer-admin { background: white; border-top: 1px solid #eee; padding: 12px 24px; text-align: center; font-size: 12px; color: #aaa; }    </style>
+        .maintenance-box { background: var(--pup-gold-50); border: 1px solid var(--pup-gold); border-radius: var(--radius-card); padding: 0.875rem 1rem; margin-bottom: 1rem; font-size: 0.8125rem; color: var(--text-muted); }
+    </style>
 </head>
-<body>
+<body class="app-shell">
 
 <?php include 'sidebar.php'; ?>
 
 <div class="main-content">
     <div class="topbar">
-        <div class="topbar-title"><i class="fas fa-sliders-h me-2" style="color:var(--sa-color);"></i>System Settings</div>
+        <div class="topbar-title"><i class="fas fa-sliders-h me-2" style="color:var(--pup-maroon);"></i>System Settings</div>
         <?php $account_href = 'account_settings.php'; include __DIR__ . '/../includes/admin_topbar.php'; ?>
     </div>
 
@@ -158,7 +128,7 @@ $current_page = 'settings';
             <input type="hidden" name="section" value="general">
 
             <div class="section-card">
-                <div class="section-header"><i class="fas fa-university me-2" style="color:var(--sa-color);"></i>General Information</div>
+                <div class="section-header"><i class="fas fa-university me-2" style="color:var(--pup-maroon);"></i>General Information</div>
                 <div class="section-body">
                     <div class="row g-3">
                         <div class="col-md-6">
@@ -194,7 +164,7 @@ $current_page = 'settings';
             <?= csrf_field() ?>
             <input type="hidden" name="section" value="landing">
             <div class="section-card">
-                <div class="section-header"><i class="fas fa-globe me-2" style="color:#e67e22;"></i>Landing Page Content</div>
+                <div class="section-header"><i class="fas fa-globe me-2" style="color:var(--pup-gold);"></i>Landing Page Content</div>
                 <div class="section-body">
                     <div class="row g-3">
                         <div class="col-12">
@@ -203,7 +173,7 @@ $current_page = 'settings';
                                 value="<?= htmlspecialchars($settings['landing_tagline'] ?? '') ?>"
                                 placeholder="e.g. Request, Pay, Submit the Requirements, Monitor, and Claim.">
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-4 align-self-start">
                             <label class="form-label">Advisory Box — Title</label>
                             <input type="text" name="landing_advisory_title" class="form-control"
                                 value="<?= htmlspecialchars($settings['landing_advisory_title'] ?? '') ?>"
@@ -214,7 +184,7 @@ $current_page = 'settings';
                             <textarea name="landing_advisory_body" class="form-control" rows="4"
                                 placeholder="Advisory text shown in the red box on the homepage…"><?= htmlspecialchars($settings['landing_advisory_body'] ?? '') ?></textarea>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-4 align-self-start">
                             <label class="form-label">How to Submit — Section Title</label>
                             <input type="text" name="landing_howto_title" class="form-control"
                                 value="<?= htmlspecialchars($settings['landing_howto_title'] ?? '') ?>"
@@ -222,19 +192,19 @@ $current_page = 'settings';
                         </div>
                         <div class="col-md-8">
                             <label class="form-label">How to Submit — Steps</label>
-                            <textarea name="landing_howto_steps" class="form-control" rows="5"
+                            <textarea name="landing_howto_steps" class="form-control" rows="4"
                                 placeholder="One step per line…"><?= htmlspecialchars($settings['landing_howto_steps'] ?? '') ?></textarea>
-                            <div style="font-size:11px; color:#999; margin-top:3px;">One step per line. Steps are numbered automatically on the homepage.</div>
+                            <div class="field-hint">One step per line. Steps are numbered automatically on the homepage.</div>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Instructions Modal — Steps <span style="font-weight:400; color:#888;">(the "Read Instructions" popup)</span></label>
-                            <textarea name="landing_instructions_steps" class="form-control" rows="8"
+                            <textarea name="landing_instructions_steps" class="form-control" rows="6"
                                 placeholder="One step per line…"><?= htmlspecialchars($settings['landing_instructions_steps'] ?? '') ?></textarea>
-                            <div style="font-size:11px; color:#999; margin-top:3px;">One step per line. Shown as a numbered list in the modal.</div>
+                            <div class="field-hint">One step per line. Shown as a numbered list in the modal.</div>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Instructions Modal — Warning Note <span style="font-weight:400; color:#888;">(yellow box at bottom)</span></label>
-                            <textarea name="landing_instructions_note" class="form-control" rows="3"
+                            <textarea name="landing_instructions_note" class="form-control" rows="6"
                                 placeholder="e.g. Requests with incomplete requirements will be deleted after 90 days…"><?= htmlspecialchars($settings['landing_instructions_note'] ?? '') ?></textarea>
                         </div>
                         <div class="col-12 pt-2">
@@ -249,7 +219,7 @@ $current_page = 'settings';
             <?= csrf_field() ?>
             <input type="hidden" name="section" value="payment">
             <div class="section-card">
-                <div class="section-header"><i class="fas fa-wallet me-2" style="color:#27ae60;"></i>Payment Information</div>
+                <div class="section-header"><i class="fas fa-wallet me-2" style="color:var(--status-success);"></i>Payment Information</div>
                 <div class="section-body">
                     <div class="row g-3">
                         <div class="col-md-4">
@@ -290,7 +260,7 @@ $current_page = 'settings';
             <?= csrf_field() ?>
             <input type="hidden" name="section" value="maintenance">
             <div class="section-card">
-                <div class="section-header"><i class="fas fa-tools me-2" style="color:#e74c3c;"></i>Maintenance Mode</div>
+                <div class="section-header"><i class="fas fa-tools me-2" style="color:var(--status-danger);"></i>Maintenance Mode</div>
                 <div class="section-body">
                     <?php if ($settings['maintenance_mode'] == '1'): ?>
                         <div class="maintenance-box">
@@ -306,11 +276,11 @@ $current_page = 'settings';
                                 <option value="1" <?= ($settings['maintenance_mode'] ?? '0') == '1' ? 'selected' : '' ?>>ON — Restrict student access</option>
                             </select>
                         </div>
-                        <div class="col-md-8" style="font-size:12px; color:#888; margin-top:20px;">
+                        <div class="col-md-8 align-self-center" style="font-size:12px; color:#888;">
                             When turned ON, students will be shown a maintenance message when they try to log in.
                         </div>
                         <div class="col-12 pt-2">
-                            <button type="submit" class="btn-save" style="background:#e74c3c;"><i class="fas fa-save me-2"></i>Save Maintenance Mode</button>
+                            <button type="submit" class="btn-save" style="background:var(--status-danger);"><i class="fas fa-save me-2"></i>Save Maintenance Mode</button>
                         </div>
                     </div>
                 </div>
@@ -339,9 +309,7 @@ $current_page = 'settings';
         </div>
     </div>
 
-    <div class="footer-admin">
-        © <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus | PUP e-DocuServe Super Admin
-    </div>
+    <?php include '../includes/footer_admin.php'; ?>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>

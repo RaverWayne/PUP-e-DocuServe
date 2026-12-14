@@ -67,41 +67,21 @@ $current_page = 'notifications';
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --sa-color: #6D1A1A; }
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
-        .sidebar { position: fixed; top: 0; left: 0; width: 230px; height: 100vh; background: #0d0d0d; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
-        .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 10px; }
-        .sidebar-brand img { height: 36px; }
-        .sidebar-brand-text { font-size: 12px; font-weight: 700; line-height: 1.3; color: white; }
-        .sidebar-brand-text span { display: block; font-size: 10px; font-weight: 400; opacity: 0.7; }
-        .sidebar-role { padding: 10px 16px; background: var(--sa-color); font-size: 11px; font-weight: 600; text-transform: uppercase; }
-        .sidebar-nav { flex: 1; padding: 10px 0; }
-        .sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 9px 16px; color: #bbb; text-decoration: none; font-size: 12px; transition: all 0.2s; }
-        .sidebar-nav a:hover { background: #1a1a1a; color: white; }
-        .sidebar-nav a.active { background: var(--sa-color); color: white; }
-        .sidebar-nav a i { width: 16px; text-align: center; font-size: 12px; }
-        .sidebar-nav .nav-section { padding: 10px 16px 4px; font-size: 10px; color: #555; text-transform: uppercase; letter-spacing: 1px; }
-        .sidebar-footer { padding: 12px 16px; border-top: 1px solid #222; font-size: 12px; color: #777; }
-        .main-content { margin-left: 230px; min-height: 100vh; display: flex; flex-direction: column; }
-        .topbar { background: white; border-bottom: 1px solid #ddd; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 99; }
-        .topbar-title { font-size: 15px; font-weight: 700; color: #333; }
-        .page-content { padding: 24px; flex: 1; max-width: 780px; }
-        .section-card { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px; }
-        .section-header { background: #f5f5f5; padding: 12px 18px; font-weight: 700; font-size: 13px; color: #333; border-bottom: 1px solid #eee; }
-        .section-body { padding: 20px; }
-        .form-label { font-size: 12px; font-weight: 600; color: #555; margin-bottom: 3px; }
-        .form-control, .form-select { font-size: 13px; border: 1px solid #ccc; border-radius: 4px; padding: 7px 10px; }
-        .form-control:focus, .form-select:focus { border-color: var(--sa-color); box-shadow: 0 0 0 2px rgba(26,35,126,0.1); }
-        .btn-save { background: var(--sa-color); color: white; border: none; padding: 10px 32px; border-radius: 4px; font-size: 13px; font-weight: 600; cursor: pointer; }
-        .btn-save:hover { background: #531313; }
-        .footer-admin { background: white; border-top: 1px solid #eee; padding: 12px 24px; text-align: center; font-size: 12px; color: #aaa; }
+        .btn-save:hover { background: var(--pup-maroon-dark); }
+        .brevo-api-row { display:flex; gap:0.5rem; align-items:center; }
+        .brevo-api-row input { flex:1; min-height:2.5rem; height:2.5rem; }
+        .brevo-api-row button { min-height:2.5rem; height:2.5rem; white-space:nowrap; }
+        .notification-settings-card input.form-control,
+        .notification-settings-card select.form-select { min-height:2.5rem; }
+        .notification-settings-card textarea.form-control { min-height:2.5rem; padding:0.375rem 0.75rem; }
+        .notify-label { white-space:nowrap; }
     </style>
 </head>
-<body>
+<body class="app-shell">
 <?php include 'sidebar.php'; ?>
 <div class="main-content">
     <div class="topbar">
-        <div class="topbar-title"><i class="fas fa-bell me-2" style="color:var(--sa-color);"></i>Notification Settings</div>
+        <div class="topbar-title"><i class="fas fa-bell me-2" style="color:var(--pup-maroon);"></i>Notification Settings</div>
         <?php $account_href = 'account_settings.php'; include __DIR__ . '/../includes/admin_topbar.php'; ?>
     </div>
     <div class="page-content">
@@ -112,20 +92,20 @@ $current_page = 'notifications';
         <form method="POST">
             <?= csrf_field() ?>
             <input type="hidden" name="section" value="email">
-            <div class="section-card">
-                <div class="section-header"><i class="fas fa-envelope me-2" style="color:#3498db;"></i>Email Provider (Brevo API)</div>
+            <div class="section-card notification-settings-card">
+                <div class="section-header"><i class="fas fa-envelope me-2" style="color:var(--pup-maroon);"></i>Email Provider (Brevo API)</div>
                 <div class="section-body">
                     <div class="row g-3">
-                        <div class="col-md-9">
+                        <div class="col-12">
                             <label class="form-label">Brevo API Key <span style="font-weight:400; color:#888;">(leave blank to keep current)</span></label>
-                            <div style="position:relative;">
-                                <input type="password" name="brevo_api_key" id="brevoApiKeyInput" class="form-control" placeholder="<?= !empty($settings['brevo_api_key']) ? '••••••••••••' : 'xkeysib-...' ?>" autocomplete="new-password">
-                                <i class="fas fa-eye" id="toggleBrevoKey" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;color:#aaa;font-size:13px;"></i>
+                            <div class="brevo-api-row">
+                                <div style="position:relative; flex:1;">
+                                    <input type="password" name="brevo_api_key" id="brevoApiKeyInput" class="form-control" placeholder="<?= !empty($settings['brevo_api_key']) ? '••••••••••••' : 'xkeysib-...' ?>" autocomplete="new-password">
+                                    <i class="fas fa-eye" id="toggleBrevoKey" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;color:#aaa;font-size:13px;"></i>
+                                </div>
+                                <button type="button" id="btnTestBrevo" class="btn-save" data-csrf="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>"><i class="fas fa-plug me-1"></i> Test</button>
                             </div>
-                            <?php if (!empty($settings['brevo_api_key'])): ?><div style="font-size:11px; color:#27ae60; margin-top:3px;"><i class="fas fa-check-circle me-1"></i>API key is saved.</div><?php endif; ?>
-                        </div>
-                        <div class="col-md-3" style="display:flex; align-items:flex-end;">
-                            <button type="button" id="btnTestBrevo" class="btn-save w-100" style="background:#3498db; padding:7px 12px;" data-csrf="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>"><i class="fas fa-plug me-1"></i> Test</button>
+                            <?php if (!empty($settings['brevo_api_key'])): ?><div style="font-size:11px; color:var(--status-success); margin-top:3px;"><i class="fas fa-check-circle me-1"></i>API key is saved.</div><?php endif; ?>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">From Name</label>
@@ -138,17 +118,16 @@ $current_page = 'notifications';
                         </div>
                     </div>
                     <div id="brevoTestResult" style="display:none; margin-top:14px;"></div>
-                    <div class="mt-3"><button type="submit" class="btn-save" style="background:#3498db;"><i class="fas fa-save me-2"></i>Save Email Settings</button></div>
+                    <div class="mt-3"><button type="submit" class="btn-save"><i class="fas fa-save me-2"></i>Save Email Settings</button></div>
                 </div>
             </div>
         </form>
 
-        <div class="settings-grid-2">
         <form method="POST">
             <?= csrf_field() ?>
             <input type="hidden" name="section" value="recipients">
-            <div class="section-card">
-                <div class="section-header"><i class="fas fa-users me-2" style="color:var(--sa-color);"></i>Admin Notification Recipients</div>
+            <div class="section-card notification-settings-card">
+                <div class="section-header"><i class="fas fa-users me-2" style="color:var(--pup-maroon);"></i>Admin Notification Recipients</div>
                 <div class="section-body">
                     <div class="row g-3">
                         <div class="col-12">
@@ -157,8 +136,8 @@ $current_page = 'notifications';
                             <div style="font-size:11px; color:#888; margin-top:3px;">One email per line or separated by commas.</div>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Notify on New Request</label>
-                            <select name="notify_on_new_request" class="form-select">
+                            <label class="form-label notify-label">Notify on New Request</label>
+                            <select name="notify_on_new_request" class="form-select w-100">
                                 <option value="1" <?= ($settings['notify_on_new_request'] ?? '1') == '1' ? 'selected' : '' ?>>ON - Send notifications</option>
                                 <option value="0" <?= ($settings['notify_on_new_request'] ?? '1') == '0' ? 'selected' : '' ?>>OFF - Do not send</option>
                             </select>
@@ -170,7 +149,7 @@ $current_page = 'notifications';
         </form>
         </div>
     </div>
-    <div class="footer-admin">© <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus | PUP e-DocuServe Super Admin</div>
+    <?php include '../includes/footer_admin.php'; ?>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>

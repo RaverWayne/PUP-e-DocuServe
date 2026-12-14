@@ -73,7 +73,7 @@ window.submitFormWithProgress = function (form, progressWrapId, progressBarId, p
         submitBtn.disabled = false;
         submitBtn.innerHTML = submitBtn.dataset.origHtml || 'Submit';
       }
-      alert('Upload failed (HTTP ' + xhr.status + '). Please try again.');
+      window.UI ? UI.alert({ title: 'Upload Error', message: 'Upload failed (HTTP ' + xhr.status + '). Please try again.', type: 'error' }) : window.alert('Upload failed (HTTP ' + xhr.status + '). Please try again.');
     }
   };
 
@@ -82,8 +82,40 @@ window.submitFormWithProgress = function (form, progressWrapId, progressBarId, p
       submitBtn.disabled = false;
       submitBtn.innerHTML = submitBtn.dataset.origHtml || 'Submit';
     }
-    alert('Network error while uploading. Please try again.');
+    window.UI ? UI.alert({ title: 'Upload Error', message: 'Network error while uploading. Please try again.', type: 'error' }) : window.alert('Network error while uploading. Please try again.');
   };
 
   xhr.send(new FormData(form));
+};
+
+/**
+ * Shared badge renderers (JS mirror of includes/status_badges.php).
+ * Used by client-side modal builders (e.g. student request details).
+ */
+window.badgeEsc = function (s) {
+  return String(s ?? '').replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+};
+
+window.paymentBadgeHtml = function (status) {
+  const map = {
+    'Awaiting Payment':  ['badge-status-danger',  'fa-circle-exclamation'],
+    'Payment Submitted': ['badge-status-neutral', 'fa-clock'],
+    'Payment Verified':  ['badge-status-success', 'fa-check']
+  };
+  const m = map[status] || ['badge-status-neutral', 'fa-circle-question'];
+  return '<span class="badge badge-status ' + m[0] + '"><i class="fas ' + m[1] + ' me-1" aria-hidden="true"></i>' + window.badgeEsc(status) + '</span>';
+};
+
+window.requestStatusBadgeHtml = function (status) {
+  const map = {
+    'Submitted':        ['badge-status-neutral',  'fa-inbox'],
+    'Being Processed':  ['badge-status-maroon',   'fa-spinner'],
+    'Ready for Pickup': ['badge-status-gold',     'fa-box-open'],
+    'Claimed':          ['badge-status-success',  'fa-check-circle'],
+    'Cancelled':        ['badge-status-danger',   'fa-ban']
+  };
+  const m = map[status] || ['badge-status-neutral', 'fa-circle-question'];
+  return '<span class="badge badge-status ' + m[0] + '"><i class="fas ' + m[1] + ' me-1" aria-hidden="true"></i>' + window.badgeEsc(status) + '</span>';
 };

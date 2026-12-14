@@ -2,6 +2,7 @@
 session_start();
 require_once '../config/db.php';
 require_once '../includes/profile_url.php';
+require_once 'csrf.php';
 
 if (isset($_SESSION['user_id']) && isset($_SESSION['last_activity'])) {
     if (time() - $_SESSION['last_activity'] > 600) {
@@ -46,6 +47,7 @@ $post_overflow = $_SERVER['REQUEST_METHOD'] === 'POST'
 if ($post_overflow) {
     $upload_error = "The file is too large. Maximum allowed size is 5MB.";
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['profile_photo'])) {
+    csrf_verify();
     $file      = $_FILES['profile_photo'];
     $ext_check = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
 
@@ -110,49 +112,16 @@ if ($post_overflow) {
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --pup-gold: #FFD700; }
+        :root { --pup-red: #6D1A1A; }
 
-        body {
-            background: #f0f0f0;
-            font-family: 'Segoe UI', sans-serif;
-            font-size: 13px;
-        }
-
-        .navbar-pup {
-            background-color: var(--pup-red);
-            padding: 8px 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
-            position: sticky; top: 0; z-index: 999;
-        }
-        .navbar-pup .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-        .navbar-pup .brand img { height: 38px; }
-        .navbar-pup .brand-text { color: white; font-size: 13px; font-weight: 600; line-height: 1.3; }
-        .navbar-pup .brand-text span { display: block; font-size: 11px; font-weight: 400; opacity: 0.85; }
-        .dropdown-toggle { background: none; border: none; color: white; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
-        .dropdown-toggle:focus { box-shadow: none; }
-
-        .tabs-bar { background: white; border-bottom: 1px solid #ddd; padding: 0 20px; }
-        .tabs-bar .nav-tabs { border-bottom: none; }
-        .tabs-bar .nav-link {
-            color: #555; font-size: 13px; padding: 12px 16px;
-            border: none; border-bottom: 3px solid transparent;
-            border-radius: 0; text-decoration: none;
-            display: flex; align-items: center; gap: 6px;
-        }
-        .tabs-bar .nav-link:hover { color: var(--pup-red); border-bottom-color: #ddd; }
-        .tabs-bar .nav-link.active { color: var(--pup-red); border-bottom-color: var(--pup-red); font-weight: 600; }
+        body { font-size: 13px; }
 
         .content-wrapper { max-width: 960px; margin: 24px auto; padding: 0 16px; }
 
-        .section-card { background: white; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 16px; overflow: hidden; }
         .section-header {
-            background: #e8e8e8; padding: 10px 16px;
-            font-weight: 600; font-size: 13px; color: #333;
-            border-bottom: 1px solid #ddd;
             display: flex; justify-content: space-between; align-items: center;
         }
         .section-body { padding: 0; }
@@ -221,13 +190,6 @@ if ($post_overflow) {
         }
         .btn-upload:hover { background: var(--pup-red); }
 
-        .footer-pup {
-            background: #f8f8f8; border-top: 1px solid #ddd;
-            padding: 12px 20px; text-align: center;
-            font-size: 12px; color: #666; margin-top: 40px;
-        }
-        .footer-pup a { color: var(--pup-red); text-decoration: none; }
-
         @media (max-width: 768px) {
             .profile-relative { padding-right: 0 !important; }
             .photo-wrapper {
@@ -248,17 +210,9 @@ if ($post_overflow) {
             .info-value { padding-top: 4px; }
             .content-wrapper { padding: 0 8px 40px !important; }
         }
-        .tabs-bar .nav-tabs {
-            overflow-x: auto;
-            flex-wrap: nowrap;
-            -webkit-overflow-scrolling: touch;
-            scrollbar-width: none;
-        }
-        .tabs-bar .nav-tabs::-webkit-scrollbar { display: none; }
-        .tabs-bar .nav-link { white-space: nowrap; }
     </style>
 </head>
-<body>
+<body class="app-shell">
 
 <nav class="navbar-pup">
     <a href="index.php" class="brand">
@@ -297,7 +251,7 @@ if ($post_overflow) {
     <?php if (!empty($announcements)): ?>
     <div style="margin-bottom: 16px;">
         <?php foreach ($announcements as $ann): ?>
-        <div style="background: #fff8e1; border: 1px solid #f0d080; border-left: 4px solid #FFD700; border-radius: 6px; padding: 13px 16px; margin-bottom: 10px;">
+        <div style="background: #fff8e1; border: 1px solid #f0d080; border-left: 4px solid var(--pup-gold); border-radius: 6px; padding: 13px 16px; margin-bottom: 10px;">
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:5px;">
                 <i class="fas fa-bullhorn" style="color:#6D1A1A; font-size:13px;"></i>
                 <strong style="font-size:13px; color:#333;"><?= htmlspecialchars($ann['title']) ?></strong>
@@ -436,6 +390,7 @@ if ($post_overflow) {
                         <?php endif; ?>
                     </div>
                     <form method="POST" enctype="multipart/form-data" id="photoForm">
+                        <?= csrf_field() ?>
                         <input type="file" name="profile_photo" id="photoInput" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display:none;">
                         <button type="button" class="btn-upload" onclick="document.getElementById('photoInput').click()">
                             <i class="fas fa-camera me-1"></i> Upload
@@ -447,12 +402,12 @@ if ($post_overflow) {
                         const f = this.files[0];
                         if (!f) return;
                         if (f.size > 5 * 1024 * 1024) {
-                            alert('The file is too large. Maximum allowed size is 5MB.');
+                            UI.alert({ title: 'Notice', message: 'The file is too large. Maximum allowed size is 5MB.', type: 'warning' });
                             this.value = '';
                             return;
                         }
                         if (!/\.(jpe?g|png)$/i.test(f.name)) {
-                            alert('Only JPG and PNG files are allowed.');
+                            UI.alert({ title: 'Notice', message: 'Only JPG and PNG files are allowed.', type: 'warning' });
                             this.value = '';
                             return;
                         }
@@ -474,6 +429,7 @@ if ($post_overflow) {
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/ui-dialogs.js"></script>
 
 </body>
 </html>

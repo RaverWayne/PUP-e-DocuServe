@@ -59,27 +59,16 @@ $category_icons = [
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
           integrity="sha512-iecdLmaskl7CVkqkXNQ/ZH/XLlvWZOJyj7Yy7tcenmpD1ypASozpmT/E0iPtmFIB46ZmdtAc9eNBvH0H/ZpiBw=="
           crossorigin="anonymous" referrerpolicy="no-referrer">
+    <link rel="stylesheet" href="assets/css/theme.css">
     <style>
         :root {
             --pup-red:       #6D1A1A;
             --pup-red-light: #8B2020;
-            --pup-gold:      #FFD700;
             --pup-dark:      #1a1a1a;
         }
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'Segoe UI', sans-serif; background: #f0f0f0; color: #333; font-size: 15px; }
 
-        .navbar-pup {
-            background: var(--pup-red); padding: 10px 20px;
-            display: flex; justify-content: space-between; align-items: center;
-            position: sticky; top: 0; z-index: 999;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
-        }
-        .navbar-pup .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
-        .navbar-pup .brand img { height: 38px; width: 38px; object-fit: contain; }
-        .navbar-pup .brand-text { color: white; font-size: 15px; font-weight: 600; line-height: 1.3; }
-        .navbar-pup .brand-text span { display: block; font-size: 11px; font-weight: 400; opacity: .8; }
-        .nav-actions { display: flex; gap: 8px; align-items: center; }
         .btn-nav-outline {
             background: transparent; color: white;
             border: 1px solid rgba(255,255,255,0.5);
@@ -92,7 +81,7 @@ $category_icons = [
             border: none; padding: 6px 18px; border-radius: 4px;
             font-size: 14px; font-weight: 600; text-decoration: none; transition: all 0.2s;
         }
-        .btn-nav-gold:hover { background: #e6c200; color: var(--pup-dark); }
+        .btn-nav-gold:hover { background: var(--pup-gold-50); color: var(--pup-dark); }
 
         .page-header {
             background: linear-gradient(135deg, var(--pup-red) 0%, #5a0000 100%);
@@ -114,10 +103,10 @@ $category_icons = [
         .stat-pill i { color: var(--pup-red); font-size: 12px; }
 
         .clearance-callout {
-            background: #fff8e1; border: 1px solid #ffc107;
-            border-left: 4px solid #e67e22; border-radius: 6px;
-            padding: 14px 18px; font-size: 14px; color: #856404;
-            margin-bottom: 24px; line-height: 1.7;
+            background: var(--pup-gold-50); border: 1px solid var(--pup-gold);
+            border-left: 0.25rem solid var(--pup-gold); border-radius: var(--radius-control);
+            padding: 0.875rem 1.125rem; font-size: 0.875rem; color: var(--text-muted);
+            margin-bottom: 1.5rem; line-height: 1.7;
         }
 
         .category-group { margin-bottom: 28px; }
@@ -155,13 +144,13 @@ $category_icons = [
             background: #eef2ff; color: #3949ab;
             font-size: 12px; padding: 3px 10px; border-radius: 12px; white-space: nowrap;
         }
-        .badge-available   { color: #27ae60; font-size: 12px; font-weight: 600; }
-        .badge-unavailable { color: #aaa;    font-size: 12px; font-weight: 600; }
+        .badge-available   { color: var(--status-success); font-size: 12px; font-weight: 600; }
+        .badge-unavailable { color: #aaa; font-size: 12px; font-weight: 600; }
         .badge-clearance {
-            background: #fdecea; color: #c0392b;
+            background: #fdecea; color: var(--status-danger);
             font-size: 11px; font-weight: 600;
             padding: 2px 9px; border-radius: 12px;
-            border: 1px solid #e74c3c; white-space: nowrap;
+            border: 1px solid var(--status-danger); white-space: nowrap;
         }
 
         details.req-details { margin-top: 8px; }
@@ -187,7 +176,7 @@ $category_icons = [
         }
         details.claiming-details > summary::-webkit-details-marker { display: none; }
         .claiming-body {
-            background: white; border: 1px solid #e8e8e8; border-radius: 6px;
+            background: white; border: 1px solid #e0e0e0; border-radius: 6px;
             padding: 18px 22px; margin-top: 8px;
             display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
         }
@@ -205,19 +194,13 @@ $category_icons = [
             font-weight: 700; font-size: 14px;
             padding: 9px 28px; border-radius: 5px; text-decoration: none; transition: all 0.2s;
         }
-        .btn-login:hover { background: #e6c200; color: var(--pup-dark); }
+        .btn-login:hover { background: var(--pup-gold-50); color: var(--pup-dark); }
         .btn-register {
             background: var(--pup-red); color: white;
             font-weight: 600; font-size: 14px;
             padding: 9px 28px; border-radius: 5px; text-decoration: none; transition: all 0.2s;
         }
         .btn-register:hover { background: var(--pup-red-light); color: white; }
-
-        .footer-pup {
-            background: #f8f8f8; border-top: 1px solid #ddd;
-            padding: 12px 20px; text-align: center; font-size: 13px; color: #888;
-        }
-        .footer-pup a { color: var(--pup-red); text-decoration: none; }
 
         @media (max-width: 768px) {
             .card-top { flex-direction: column; }
@@ -262,7 +245,7 @@ $category_icons = [
         }
     </style>
 </head>
-<body>
+<body class="app-shell">
 <a href="#main-content" class="skip-link visually-hidden-focusable">Skip to main content</a>
 
 <nav class="navbar-pup">

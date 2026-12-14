@@ -59,168 +59,168 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($alumni_no_id) {
-        if (empty($year_admitted) || (int)$year_admitted >= 2008) {
-            $errors[] = "Missing Student Number option is only available for Alumni admitted before 2008.";
+        if (empty($year_admitted) || (int)$year_admitted > 2011) {
+            $errors['_global'][] = "Missing Student Number option is only available for Alumni who graduated in 2011 or earlier (the last graduating batch of PUP Biñan Campus without the standard student number format).";
         }
         $student_number = null;
     } elseif (empty($student_number)) {
-        $errors[] = "Student Number is required.";
+        $errors['student_number'] = "Student Number is required.";
     } elseif (!preg_match('/^\d{4}-\d{5}-BN-0$/', $student_number)) {
-        $errors[] = "Student Number format is invalid. Expected format: YYYY-XXXXX-BN-0 (e.g. 2023-00001-BN-0).";
+        $errors['student_number'] = "Student Number format is invalid. Expected format: YYYY-XXXXX-BN-0 (e.g. 2023-00001-BN-0).";
     } else {
         $stmt = $pdo->prepare("SELECT id FROM users WHERE student_number = ?");
         $stmt->execute([$student_number]);
         if ($stmt->fetch()) {
-            $errors[] = "This Student Number is already registered. Please check your number or contact the Registrar.";
+            $errors['_global'][] = "This Student Number is already registered. Please check your number or contact the Registrar.";
         }
     }
 
     if (empty($email)) {
-        $errors[] = "Email address is required.";
+        $errors['email'] = "Email address is required.";
     } elseif (strtolower($email) === 'n/a') {
-        $errors[] = "Email address cannot be 'N/A'.";
+        $errors['email'] = "Email address cannot be 'N/A'.";
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $errors[] = "Invalid email format.";
+        $errors['email'] = "Invalid email format.";
     } elseif ($email !== $confirm_email) {
-        $errors[] = "Email addresses do not match.";
+        $errors['confirm_email'] = "Email addresses do not match.";
     } else {
         $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ?");
         $stmt->execute([$email]);
         if ($stmt->fetch()) {
-            $errors[] = "This email is already registered. Please use a different email.";
+            $errors['_global'][] = "This email is already registered. Please use a different email.";
         }
     }
 
     if (empty($password)) {
-        $errors[] = "Password is required.";
+        $errors['password'] = "Password is required.";
     } elseif (strlen($password) < 8) {
-        $errors[] = "Password must be at least 8 characters.";
+        $errors['password'] = "Password must be at least 8 characters.";
     } elseif (!preg_match('/[A-Z]/', $password)) {
-        $errors[] = "Password must contain at least one uppercase letter (A-Z).";
+        $errors['password'] = "Password must contain at least one uppercase letter (A-Z).";
     } elseif (!preg_match('/[a-z]/', $password)) {
-        $errors[] = "Password must contain at least one lowercase letter (a-z).";
+        $errors['password'] = "Password must contain at least one lowercase letter (a-z).";
     } elseif (!preg_match('/[0-9]/', $password)) {
-        $errors[] = "Password must contain at least one number (0-9).";
+        $errors['password'] = "Password must contain at least one number (0-9).";
     } elseif ($password !== $confirm_pass) {
-        $errors[] = "Passwords do not match.";
+        $errors['confirm_password'] = "Passwords do not match.";
     }
 
     if (empty($mobile)) {
-        $errors[] = "Mobile number is required.";
+        $errors['mobile_number'] = "Mobile number is required.";
     } elseif (strtolower($mobile) === 'n/a') {
-        $errors[] = "Mobile number cannot be 'N/A'.";
+        $errors['mobile_number'] = "Mobile number cannot be 'N/A'.";
     } elseif (!preg_match('/^\d{11}$/', $mobile)) {
-        $errors[] = "Mobile number must be exactly 11 numeric digits (e.g. 09171234567).";
+        $errors['mobile_number'] = "Mobile number must be exactly 11 numeric digits (e.g. 09171234567).";
     }
 
-    if (empty($last_name))  $errors[] = "Last name is required.";
-    if (empty($first_name)) $errors[] = "First name is required.";
+    if (empty($last_name))  $errors['last_name']  = "Last name is required.";
+    if (empty($first_name)) $errors['first_name'] = "First name is required.";
 
     if (empty($middle_name)) {
-        $errors[] = "Middle name is required. Enter \"N/A\" if you have no middle name.";
+        $errors['middle_name'] = "Middle name is required. Enter \"N/A\" if you have no middle name.";
     }
 
     // Date of birth: must be a real Y-m-d date with a 4-digit year
     if (empty($dob)) {
-        $errors[] = "Date of birth is required.";
+        $errors['date_of_birth'] = "Date of birth is required.";
     } else {
         $d     = DateTime::createFromFormat('Y-m-d', $dob);
         $valid = $d && $d->format('Y-m-d') === $dob;
 
         if (!$valid) {
-            $errors[] = "Date of birth is invalid. Please use a 4-digit year.";
+            $errors['date_of_birth'] = "Date of birth is invalid. Please use a 4-digit year.";
         } elseif ($d > new DateTime('today')) {
-            $errors[] = "Date of birth cannot be in the future.";
+            $errors['date_of_birth'] = "Date of birth cannot be in the future.";
         } elseif ($d > new DateTime('-15 years')) {
-            $errors[] = "Invalid date of birth. Applicant must be at least 15 years old.";
+            $errors['date_of_birth'] = "Invalid date of birth. Applicant must be at least 15 years old.";
         } elseif ((int)$d->format('Y') < 1920) {
-            $errors[] = "Date of birth year must be 1920 or later.";
+            $errors['date_of_birth'] = "Date of birth year must be 1920 or later.";
         }
     }
 
-    if (empty($address)) $errors[] = "Permanent address is required.";
+    if (empty($address)) $errors['address'] = "Permanent address is required.";
 
     if (empty($course)) {
-        $errors[] = "Course/Program is required.";
+        $errors['course'] = "Course/Program is required.";
     } elseif (!in_array($course, $courses, true)) {
-        $errors[] = "Please select a valid Course/Program.";
+        $errors['course'] = "Please select a valid Course/Program.";
     }
 
     if (empty($year_admitted)) {
-        $errors[] = "Year admitted is required.";
+        $errors['year_admitted'] = "Year admitted is required.";
     }
 
     if (empty($date_of_graduation)) {
-        $errors[] = "Year of graduation is required.";
+        $errors['date_of_graduation'] = "Year of graduation is required.";
     }
 
     if (empty($errors)) {
         try {
-            $hashed_password = password_hash($password, PASSWORD_BCRYPT);
+                $hashed_password = password_hash($password, PASSWORD_BCRYPT);
 
-            // Store all form data as JSON — do NOT insert into users yet.
-            // The user row is only created after they click the verification link.
-            $formData = json_encode([
-                'student_number' => $student_number,
-                'last_name'      => $last_name,
-                'first_name'     => $first_name,
-                'middle_name'    => $middle_name,
-                'suffix'         => $suffix_final ?: null,
-                'email'          => $email,
-                'password'       => $hashed_password,
-                'date_of_birth'  => $dob,
-                'address'        => $address,
-                'mobile_number'  => $mobile,
-                'course'         => $course,
-                'year_admitted'  => $year_admitted ?: null,
-                'date_of_graduation' => $date_of_graduation ?: null,
-                'admitted_as'    => $admitted_as,
-                'program_status' => $program_status,
-                'high_school'    => $high_school,
-                'hs_year_grad'   => $hs_year_grad ?: null,
-                'elementary'     => $elementary,
-                'elem_year_grad' => $elem_year_grad ?: null,
-            ]);
+                // Store all form data as JSON — do NOT insert into users yet.
+                // The user row is only created after they click the verification link.
+                $formData = json_encode([
+                    'student_number' => $student_number,
+                    'last_name'      => $last_name,
+                    'first_name'     => $first_name,
+                    'middle_name'    => $middle_name,
+                    'suffix'         => $suffix_final ?: null,
+                    'email'          => $email,
+                    'password'       => $hashed_password,
+                    'date_of_birth'  => $dob,
+                    'address'        => $address,
+                    'mobile_number'  => $mobile,
+                    'course'         => $course,
+                    'year_admitted'  => $year_admitted ?: null,
+                    'date_of_graduation' => $date_of_graduation ?: null,
+                    'admitted_as'    => $admitted_as,
+                    'program_status' => $program_status,
+                    'high_school'    => $high_school,
+                    'hs_year_grad'   => $hs_year_grad ?: null,
+                    'elementary'     => $elementary,
+                    'elem_year_grad' => $elem_year_grad ?: null,
+                ]);
 
-            $token     = bin2hex(random_bytes(32)); // 64-char secure token
-            $expiresAt = date('Y-m-d H:i:s', strtotime('+24 hours'));
+                $token     = bin2hex(random_bytes(32)); // 64-char secure token
+                $expiresAt = date('Y-m-d H:i:s', strtotime('+24 hours'));
 
-            // INSERT or replace if same email re-submits before expiry
-            $pdo->prepare("
-                INSERT INTO email_verifications (token, student_number, email, form_data, expires_at)
-                VALUES (?, ?, ?, ?, ?)
-                ON DUPLICATE KEY UPDATE
-                    token          = VALUES(token),
-                    student_number = VALUES(student_number),
-                    form_data      = VALUES(form_data),
-                    expires_at     = VALUES(expires_at)
-            ")->execute([$token, $student_number, $email, $formData, $expiresAt]);
+                // INSERT or replace if same email re-submits before expiry
+                $pdo->prepare("
+                    INSERT INTO email_verifications (token, student_number, email, form_data, expires_at)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON DUPLICATE KEY UPDATE
+                        token          = VALUES(token),
+                        student_number = VALUES(student_number),
+                        form_data      = VALUES(form_data),
+                        expires_at     = VALUES(expires_at)
+                ")->execute([$token, $student_number, $email, $formData, $expiresAt]);
 
-            $scheme    = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-            $host      = $_SERVER['HTTP_HOST'] ?? 'localhost';
-            // Derive base path from current script so this works on both
-            // localhost/edocuserve/ and Railway's root path.
-            $scriptDir = rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\');
-            $basePath  = rtrim(dirname($scriptDir), '/\\'); // one level up from /auth
-            $verifyUrl = $scheme . '://' . $host . $basePath . '/auth/verify_email.php?token=' . urlencode($token);
+                $scheme    = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+                $host      = $_SERVER['HTTP_HOST'] ?? 'localhost';
+                // Derive base path from current script so this works on both
+                // localhost/edocuserve/ and Railway's root path.
+                $scriptDir = rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\');
+                $basePath  = rtrim(dirname($scriptDir), '/\\'); // one level up from /auth
+                $verifyUrl = $scheme . '://' . $host . $basePath . '/auth/verify_email.php?token=' . urlencode($token);
 
-            // Send verification email — failure must never block the page
-            try {
-                sendMail($pdo, $email, $first_name,
-                    'Verify Your Email — PUP e-DocuServe',
-                    emailVerifyAddress($first_name, $verifyUrl));
-            } catch (Throwable $e) {
-                error_log('Verification email send failed: ' . $e->getMessage());
+                // Send verification email — failure must never block the page
+                try {
+                    sendMail($pdo, $email, $first_name,
+                        'Verify Your Email — PUP e-DocuServe',
+                        emailVerifyAddress($first_name, $verifyUrl));
+                } catch (Throwable $e) {
+                    error_log('Verification email send failed: ' . $e->getMessage());
+                }
+
+            } catch (PDOException $e) {
+                error_log('Email verification store failed: ' . $e->getMessage());
+                if ($e->getCode() === '23000') {
+                    $errors['_global'][] = "This Student Number or email is already registered.";
+                } else {
+                    $errors['_global'][] = "Registration failed. Please check your details and try again.";
+                }
             }
-
-        } catch (PDOException $e) {
-            error_log('Email verification store failed: ' . $e->getMessage());
-            if ($e->getCode() === '23000') {
-                $errors[] = "This Student Number or email is already registered.";
-            } else {
-                $errors[] = "Registration failed. Please check your details and try again.";
-            }
-        }
 
         if (empty($errors)) {
             header("Location: login.php?verify_sent=1");
@@ -228,6 +228,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+
+// Collect field-level errors (excludes _global)
+$fieldErrors = array_filter($errors, fn($k) => $k !== '_global', ARRAY_FILTER_USE_KEY);
+$globalErrors = $errors['_global'] ?? [];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -239,49 +243,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root {
-            --pup-red: #6D1A1A;
-            --pup-gold: #FFD700;
-        }
-
-        body {
-            background-color: #f0f0f0;
-            font-family: 'Segoe UI', sans-serif;
-            font-size: 13px;
-        }
-
-        .navbar-pup {
-            background-color: var(--pup-red);
-            padding: 10px 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
-        }
-
-        .navbar-pup .brand {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            text-decoration: none;
-        }
-
-        .navbar-pup .brand img { height: 40px; }
-
-        .navbar-pup .brand-text {
-            color: white;
-            font-size: 14px;
-            font-weight: 600;
-            line-height: 1.3;
-        }
-
-        .navbar-pup .brand-text span {
-            display: block;
-            font-size: 11px;
-            font-weight: 400;
-            opacity: 0.85;
-        }
+        :root { --pup-red: #6D1A1A; }
 
         .navbar-pup .nav-actions { display: flex; gap: 8px; }
 
@@ -295,46 +259,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             font-weight: 600;
             text-decoration: none;
         }
-
-        .btn-nav-login:hover { background: #e6c200; color: #1a1a1a; }
-
-        .register-wrapper {
-            max-width: 960px;
-            margin: 30px auto;
-            padding: 0 16px 40px;
-        }
-
-        .register-notice {
-            background: #fff8e1;
-            border: 1px solid #ffe082;
-            border-radius: 5px;
-            padding: 10px 16px;
-            font-size: 13px;
-            margin-bottom: 20px;
-            color: #555;
-        }
-
-        .register-notice strong { color: var(--pup-red); }
-
-        .register-title {
-            font-size: 22px;
-            font-weight: 700;
-            color: #333;
-            margin-bottom: 6px;
-        }
-
-        .register-title i { color: var(--pup-red); }
-
-        .section-card {
-            background: white;
-            border: 1px solid #ddd;
-            border-radius: 6px;
-            margin-bottom: 20px;
-            overflow: hidden;
-        }
+        .btn-nav-login:hover { background: var(--pup-gold-50); color: #1a1a1a; }
 
         .section-header {
-            background: #e8e8e8;
+            background: #FBF9F6;
             padding: 10px 16px;
             font-weight: 600;
             font-size: 13px;
@@ -344,119 +272,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         .section-body { padding: 20px; }
 
-        .form-label {
-            font-size: 12px;
-            font-weight: 600;
-            color: #555;
-            margin-bottom: 4px;
-        }
-
+        .form-label { font-size: 12px; font-weight: 600; color: #555; margin-bottom: 4px; }
         .form-label .req { color: var(--pup-red); }
 
-        .form-control, .form-select {
-            font-size: 13px;
-            border-radius: 4px;
-            border: 1px solid #ccc;
-            padding: 7px 10px;
-        }
-
-        .form-control:focus, .form-select:focus {
-            border-color: var(--pup-red);
-            box-shadow: 0 0 0 2px rgba(109,26,26,0.12);
-        }
-
-        .field-hint {
-            font-size: 11px;
-            color: #888;
-            margin-top: 3px;
-        }
-
+        .field-hint { font-size: 11px; color: #888; margin-top: 3px; }
         .field-hint.warn { color: var(--pup-red); }
 
-        .program-status-group {
-            display: flex;
-            gap: 20px;
-            margin-bottom: 12px;
-        }
-
-        .program-status-group label {
-            font-size: 13px;
-            cursor: pointer;
-        }
+        .program-status-group { display: flex; gap: 20px; margin-bottom: 12px; }
+        .program-status-group label { font-size: 13px; cursor: pointer; }
 
         .btn-submit {
-            background: var(--pup-red);
-            color: white;
-            border: none;
-            padding: 10px 32px;
-            border-radius: 5px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background 0.2s;
+            background: var(--pup-red); color: white; border: none;
+            padding: 10px 32px; border-radius: 5px; font-size: 14px;
+            font-weight: 600; cursor: pointer; transition: background 0.2s;
         }
-
         .btn-submit:hover { background: #8B2020; }
-
-        .footer-pup {
-            background: #f8f8f8;
-            border-top: 1px solid #ddd;
-            padding: 12px 20px;
-            text-align: center;
-            font-size: 12px;
-            color: #666;
-        }
-
-        .footer-pup a { color: var(--pup-red); text-decoration: none; }
 
         .suffix-wrapper { display: flex; gap: 8px; }
         .suffix-wrapper select { flex: 0 0 120px; }
         .suffix-wrapper input  { flex: 1; }
 
-        .password-wrapper { position: relative; }
-        .password-wrapper .toggle-pass {
-            position: absolute;
-            right: 12px;
-            top: 50%;
-            transform: translateY(-50%);
-            cursor: pointer;
-            color: #999;
-            font-size: 13px;
-            z-index: 5;
-            background: none;
-            border: none;
-            padding: 0;
-        }
-        .password-wrapper .toggle-pass:hover { color: var(--pup-red); }
-        .password-wrapper .form-control { padding-right: 36px; }
-
-        .pwd-checklist {
-            list-style: none;
-            padding-left: 0;
-            margin-top: 8px;
-            margin-bottom: 0;
-            font-size: 11px;
-            background: #fafafa;
-            border: 1px solid #eee;
-            border-radius: 4px;
-            padding: 8px 12px;
-        }
-        .pwd-req {
-            margin-bottom: 4px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            color: #777;
-            transition: all 0.2s;
-        }
-        .pwd-req:last-child { margin-bottom: 0; }
-        .pwd-req.valid { color: #27ae60; font-weight: 600; }
-        .pwd-req.valid i { color: #27ae60; }
-        .pwd-req.invalid { color: #888; }
-        .pwd-req.invalid i { color: #bbb; }
+        .pwd-req.valid { color: var(--status-success); font-weight: 600; }
+        .pwd-req.valid i { color: var(--status-success); }
     </style>
 </head>
-<body>
+<body class="app-shell">
 
 <nav class="navbar-pup">
     <a href="../index.php" class="brand">
@@ -474,22 +314,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <div class="register-wrapper">
 
     <div class="register-notice">
-         <strong>For all students and graduates of PUP Biñan Campus, including bachelor’s degree and diploma programs.</strong>
+         <strong>For all students and graduates of PUP Biñan Campus, including bachelor's degree and diploma programs.</strong>
     </div>
 
     <p class="text-muted mb-1" style="font-size:13px;">Use the form below to create a new account.</p>
     <div class="register-title"><i class="fas fa-pencil-alt me-2"></i>Register</div>
     <hr class="mb-4">
 
-    <?php if (!empty($errors)): ?>
+    <?php if (!empty($globalErrors) || !empty($fieldErrors)): ?>
+        <?php if (!empty($globalErrors)): ?>
         <div class="alert alert-danger" style="font-size:13px;">
-            <strong><i class="fas fa-exclamation-triangle me-1"></i> Please fix the following errors:</strong>
+            <strong><i class="fas fa-exclamation-triangle me-1"></i>
+            <?php if (!empty($fieldErrors)): ?>
+                Please fix <?= count($fieldErrors) ?> field(s) below.
+            <?php endif; ?>
+            </strong>
             <ul class="mb-0 ps-3 mt-1">
-                <?php foreach ($errors as $e): ?>
-                    <li><?= htmlspecialchars($e) ?></li>
+                <?php foreach ($globalErrors as $ge): ?>
+                    <li><?= htmlspecialchars($ge) ?></li>
                 <?php endforeach; ?>
             </ul>
         </div>
+        <?php elseif (!empty($fieldErrors)): ?>
+        <div class="alert alert-danger" style="font-size:13px;">
+            <strong><i class="fas fa-exclamation-triangle me-1"></i> Please fix <?= count($fieldErrors) ?> field(s) below.</strong>
+        </div>
+        <?php endif; ?>
     <?php endif; ?>
 
     <form method="POST" action="">
@@ -507,14 +357,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <input type="text" id="student_number" name="student_number" class="form-control"
                                 placeholder="e.g. 2023-00001-BN-0" maxlength="16"
                                 aria-required="true"
-                                aria-describedby="snHint"
+                                aria-describedby="snHint<?= !empty($errors['student_number']) ? ' err-student_number' : '' ?>"
+                                <?php if (!empty($errors['student_number'])): ?> aria-invalid="true"<?php endif; ?>
                                 value="<?= htmlspecialchars($_POST['student_number'] ?? '') ?>">
+                            <?php if (!empty($errors['student_number'])): ?>
+                            <div class="field-error visible" id="err-student_number" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['student_number']) ?></div>
+                            <?php endif; ?>
                             <div id="snHint" class="field-hint">Format: YYYY-XXXXX-BN-0</div>
                             <div class="form-check mt-2">
                                 <input class="form-check-input" type="checkbox" id="alumni_no_id" name="alumni_no_id" value="1"
                                     <?= !empty($_POST['alumni_no_id']) ? 'checked' : '' ?>>
                                 <label class="form-check-label" for="alumni_no_id" style="font-size:12.5px; color:#555;">
-                                    Alumni admitted before 2008 (No Student Number)
+                                    Alumni who graduated in 2011 or earlier (Forgotten Student Number)
                                 </label>
                             </div>
                         </div>
@@ -523,26 +377,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <label for="email" class="form-label">Email Address <span class="req">*</span></label>
                             <input type="email" id="email" name="email" class="form-control" placeholder="Email"
                                 aria-required="true"
-                                aria-describedby="emailHint"
+                                aria-describedby="<?= !empty($errors['email']) ? 'err-email' : 'emailHint' ?>"
+                                <?php if (!empty($errors['email'])): ?> aria-invalid="true"<?php endif; ?>
                                 value="<?= htmlspecialchars($_POST['email'] ?? '') ?>">
+                            <?php if (!empty($errors['email'])): ?>
+                            <div class="field-error visible" id="err-email" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['email']) ?></div>
+                            <?php endif; ?>
                         </div>
                         <div class="mb-3">
                             <label for="confirm_email" class="form-label">Confirm Email <span class="req">*</span></label>
                             <input type="email" id="confirm_email" name="confirm_email" class="form-control" placeholder="Repeat Email"
                                 aria-required="true"
+                                <?php if (!empty($errors['confirm_email'])): ?> aria-invalid="true" aria-describedby="err-confirm_email"<?php endif; ?>
                                 value="<?= htmlspecialchars($_POST['confirm_email'] ?? '') ?>">
+                            <?php if (!empty($errors['confirm_email'])): ?>
+                            <div class="field-error visible" id="err-confirm_email" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['confirm_email']) ?></div>
+                            <?php endif; ?>
                         </div>
                         <div class="mb-3">
                             <label for="password" class="form-label">Password <span class="req">*</span></label>
                             <div class="password-wrapper">
                                 <input type="password" id="password" name="password" class="form-control" placeholder="Password"
                                     aria-required="true"
-                                    aria-describedby="pwdChecklist"
+                                    aria-describedby="pwdChecklist<?= !empty($errors['password']) ? ' err-password' : '' ?>"
+                                    <?php if (!empty($errors['password'])): ?> aria-invalid="true"<?php endif; ?>
                                     autocomplete="new-password">
                                 <button type="button" class="toggle-pass" id="togglePasswordBtn" aria-label="Toggle password visibility">
                                     <i class="fas fa-eye" id="togglePasswordIcon"></i>
                                 </button>
                             </div>
+                            <?php if (!empty($errors['password'])): ?>
+                            <div class="field-error visible" id="err-password" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['password']) ?></div>
+                            <?php endif; ?>
                             <ul class="pwd-checklist" id="pwdChecklist" aria-live="polite">
                                 <li id="req-len" class="pwd-req invalid"><i class="fas fa-circle-xmark"></i> At least 8 characters</li>
                                 <li id="req-upper" class="pwd-req invalid"><i class="fas fa-circle-xmark"></i> At least 1 uppercase letter (A-Z)</li>
@@ -556,11 +422,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <div class="password-wrapper">
                                 <input type="password" id="confirm_password" name="confirm_password" class="form-control" placeholder="Repeat Password"
                                     aria-required="true"
+                                    <?php if (!empty($errors['confirm_password'])): ?> aria-invalid="true" aria-describedby="err-confirm_password"<?php endif; ?>
                                     autocomplete="new-password">
                                 <button type="button" class="toggle-pass" id="toggleConfirmBtn" aria-label="Toggle confirm password visibility">
                                     <i class="fas fa-eye" id="toggleConfirmIcon"></i>
                                 </button>
                             </div>
+                            <?php if (!empty($errors['confirm_password'])): ?>
+                            <div class="field-error visible" id="err-confirm_password" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['confirm_password']) ?></div>
+                            <?php endif; ?>
                         </div>
                         <div class="mb-0">
                             <label for="mobile_number" class="form-label">Mobile Number <span class="req">*</span></label>
@@ -568,8 +438,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 placeholder="e.g. 09171234567"
                                 maxlength="11"
                                 aria-required="true"
-                                aria-describedby="mobileHint"
+                                aria-describedby="mobileHint<?= !empty($errors['mobile_number']) ? ' err-mobile_number' : '' ?>"
+                                <?php if (!empty($errors['mobile_number'])): ?> aria-invalid="true"<?php endif; ?>
                                 value="<?= htmlspecialchars($_POST['mobile_number'] ?? '') ?>">
+                            <?php if (!empty($errors['mobile_number'])): ?>
+                            <div class="field-error visible" id="err-mobile_number" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['mobile_number']) ?></div>
+                            <?php endif; ?>
                             <div id="mobileHint" class="field-hint">11 digits, numbers only.</div>
                         </div>
 
@@ -582,7 +456,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         <div class="mb-3">
                             <label class="form-label">Program Status <span class="req">*</span></label>
-                            <div class="program-status-group">
+                            <div class="program-status-group" id="program_status"
+                                <?php if (!empty($errors['program_status'])): ?> aria-invalid="true" aria-describedby="err-program_status"<?php endif; ?>>
                                 <label>
                                     <input type="radio" name="program_status" value="Undergraduate"
                                         <?= (!isset($_POST['program_status']) || $_POST['program_status'] === 'Undergraduate') ? 'checked' : '' ?>>
@@ -594,11 +469,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     Graduate (Finished Degree)
                                 </label>
                             </div>
+                            <?php if (!empty($errors['program_status'])): ?>
+                            <div class="field-error visible" id="err-program_status" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['program_status']) ?></div>
+                            <?php endif; ?>
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label">Course/Program <span class="req">*</span></label>
-                            <select name="course" class="form-select">
+                            <select name="course" id="course" class="form-select"
+                                <?php if (!empty($errors['course'])): ?> aria-invalid="true" aria-describedby="err-course"<?php endif; ?>>
                                 <option value="">-- Select Course --</option>
                                 <?php foreach ($courses as $c): ?>
                                     <option value="<?= htmlspecialchars($c) ?>" <?= (isset($_POST['course']) && $_POST['course'] === $c) ? 'selected' : '' ?>>
@@ -606,12 +485,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     </option>
                                 <?php endforeach; ?>
                             </select>
+                            <?php if (!empty($errors['course'])): ?>
+                            <div class="field-error visible" id="err-course" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['course']) ?></div>
+                            <?php endif; ?>
                         </div>
 
                         <div class="row mb-3">
                             <div class="col-6">
                                 <label class="form-label">Year Admitted <span class="req">*</span></label>
-                                <select name="year_admitted" class="form-select">
+                                <select name="year_admitted" id="year_admitted" class="form-select"
+                                    <?php if (!empty($errors['year_admitted'])): ?> aria-invalid="true" aria-describedby="err-year_admitted"<?php endif; ?>>
                                     <option value="">Year</option>
                                     <?php foreach ($years as $y): ?>
                                         <option value="<?= $y ?>" <?= (isset($_POST['year_admitted']) && $_POST['year_admitted'] == $y) ? 'selected' : '' ?>>
@@ -619,6 +502,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
+                                <?php if (!empty($errors['year_admitted'])): ?>
+                                <div class="field-error visible" id="err-year_admitted" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['year_admitted']) ?></div>
+                                <?php endif; ?>
                             </div>
                             <div class="col-6">
                                 <label class="form-label">Admitted As <span class="req">*</span></label>
@@ -633,7 +519,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div class="row mb-3">
                             <div class="col-6">
                                 <label class="form-label">Year of Graduation/Graduated <span class="req">*</span></label>
-                                <select name="date_of_graduation" class="form-select" required>
+                                <select name="date_of_graduation" id="date_of_graduation" class="form-select" required
+                                    <?php if (!empty($errors['date_of_graduation'])): ?> aria-invalid="true" aria-describedby="err-date_of_graduation"<?php endif; ?>>
                                     <option value="">Select year</option>
                                     <?php foreach ($grad_years as $y): ?>
                                         <option value="<?= $y ?>" <?= (isset($_POST['date_of_graduation']) && $_POST['date_of_graduation'] == $y) ? 'selected' : '' ?>>
@@ -641,6 +528,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
+                                <?php if (!empty($errors['date_of_graduation'])): ?>
+                                <div class="field-error visible" id="err-date_of_graduation" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['date_of_graduation']) ?></div>
+                                <?php endif; ?>
                             </div>
                         </div>
 
@@ -695,22 +585,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         <div class="mb-3">
                             <label class="form-label">Last Name (while in PUP) <span class="req">*</span></label>
-                            <input type="text" name="last_name" class="form-control" placeholder="Last Name"
+                            <input type="text" id="last_name" name="last_name" class="form-control" placeholder="Last Name"
+                                <?php if (!empty($errors['last_name'])): ?> aria-invalid="true" aria-describedby="err-last_name"<?php endif; ?>
                                 value="<?= htmlspecialchars($_POST['last_name'] ?? '') ?>">
+                            <?php if (!empty($errors['last_name'])): ?>
+                            <div class="field-error visible" id="err-last_name" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['last_name']) ?></div>
+                            <?php endif; ?>
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label">First Name <span class="req">*</span></label>
-                            <input type="text" name="first_name" class="form-control" placeholder="First Name"
+                            <input type="text" id="first_name" name="first_name" class="form-control" placeholder="First Name"
+                                <?php if (!empty($errors['first_name'])): ?> aria-invalid="true" aria-describedby="err-first_name"<?php endif; ?>
                                 value="<?= htmlspecialchars($_POST['first_name'] ?? '') ?>">
+                            <?php if (!empty($errors['first_name'])): ?>
+                            <div class="field-error visible" id="err-first_name" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['first_name']) ?></div>
+                            <?php endif; ?>
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label">Middle Name (while in PUP) <span class="req">*</span></label>
-                            <input type="text" name="middle_name" class="form-control"
+                            <input type="text" name="middle_name" id="middle_name" class="form-control"
                                 placeholder='Middle Name (enter "N/A" if none)'
-                                id="middleNameInput"
+                                <?php if (!empty($errors['middle_name'])): ?> aria-invalid="true" aria-describedby="err-middle_name"<?php endif; ?>
                                 value="<?= htmlspecialchars($_POST['middle_name'] ?? '') ?>">
+                            <?php if (!empty($errors['middle_name'])): ?>
+                            <div class="field-error visible" id="err-middle_name" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['middle_name']) ?></div>
+                            <?php endif; ?>
                             <div class="field-hint">
                                 If you have no middle name, type <strong>N/A</strong> in the field above.
                             </div>
@@ -738,15 +639,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         <div class="mb-3">
                             <label class="form-label">Date of Birth <span class="req">*</span></label>
-                            <input type="date" name="date_of_birth" class="form-control"
+                            <input type="date" id="date_of_birth" name="date_of_birth" class="form-control"
                                 min="1920-01-01" max="<?= date('Y-m-d', strtotime('-15 years')) ?>"
+                                <?php if (!empty($errors['date_of_birth'])): ?> aria-invalid="true" aria-describedby="err-date_of_birth"<?php endif; ?>
                                 value="<?= htmlspecialchars($_POST['date_of_birth'] ?? '') ?>">
+                            <?php if (!empty($errors['date_of_birth'])): ?>
+                            <div class="field-error visible" id="err-date_of_birth" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['date_of_birth']) ?></div>
+                            <?php endif; ?>
                         </div>
 
                         <div class="mb-0">
                             <label class="form-label">Permanent Address <span class="req">*</span></label>
-                            <textarea name="address" class="form-control" rows="3"
-                                placeholder="No. | Street | Barangay | City/Town | Zip Code"><?= htmlspecialchars($_POST['address'] ?? '') ?></textarea>
+                            <textarea name="address" id="address" class="form-control" rows="3"
+                                placeholder="No. | Street | Barangay | City/Town | Zip Code"
+                                <?php if (!empty($errors['address'])): ?> aria-invalid="true" aria-describedby="err-address"<?php endif; ?>><?= htmlspecialchars($_POST['address'] ?? '') ?></textarea>
+                            <?php if (!empty($errors['address'])): ?>
+                            <div class="field-error visible" id="err-address" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['address']) ?></div>
+                            <?php endif; ?>
                             <div class="field-hint">No. | Street | Barangay | City/Town | Zip Code</div>
                         </div>
 
@@ -775,6 +684,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div><!-- /RIGHT COLUMN -->
         </div>
     </form>
+
+<?php
+$firstErrorField = null;
+foreach (['student_number','email','confirm_email','password','confirm_password','mobile_number','last_name','first_name','middle_name','date_of_birth','address','program_status','course','year_admitted'] as $f) {
+    if (!empty($errors[$f])) { $firstErrorField = $f; break; }
+}
+if ($firstErrorField): ?>
+<script>document.getElementById('<?= htmlspecialchars($firstErrorField) ?>')?.scrollIntoView({behavior:'smooth', block:'center'});</script>
+<?php endif; ?>
 
 </div><!-- /register-wrapper -->
 

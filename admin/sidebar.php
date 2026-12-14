@@ -1,6 +1,7 @@
 <?php
 // Usage: include 'sidebar.php'; (pass $current_page before including)
 $current_page = $current_page ?? '';
+require_once dirname(__DIR__).'/config/version.php';
 ?>
 <style>
 /* ── Mobile sidebar overlay ── */
@@ -17,17 +18,17 @@ $current_page = $current_page ?? '';
     display: none;
     background: none;
     border: none;
-    color: #555;
+    color: var(--text-muted);
     font-size: 1.125rem;
     cursor: pointer;
     padding: 0.25rem 0.5rem;
     margin-right: 0.5rem;
-    border-radius: 0.25rem;
+    border-radius: var(--radius-control);
     line-height: 1;
 }
-.btn-sidebar-toggle:hover { background: #f0f0f0; }
+.btn-sidebar-toggle:hover { background: var(--surface-page); }
 
-@media (max-width: 768px) {
+@media (max-width: 48em) {
     .btn-sidebar-toggle { display: inline-flex; align-items: center; }
 
     /* Sidebar hidden off-screen by default on mobile */
@@ -48,7 +49,7 @@ $current_page = $current_page ?? '';
 
 <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
-<div class="sidebar" id="adminSidebar">
+<div class="sidebar" id="adminSidebar" style="display:flex; flex-direction:column;">
     <div class="sidebar-brand">
         <img src="../assets/images/pup-logo.png" alt="PUP" onerror="this.style.display='none'">
         <div class="sidebar-brand-text">PUP e-DocuServe <span>Biñan Campus</span></div>
@@ -70,11 +71,10 @@ $current_page = $current_page ?? '';
 
         <div class="nav-section">Account</div>
         <a href="account_settings.php" class="<?= $current_page==='account'?'active':'' ?>"><i class="fas fa-cog"></i> Account Settings</a>
-        <a href="../auth/logout.php" style="margin-top:4px;"><i class="fas fa-sign-out-alt"></i> Logout</a>
     </nav>
-    <div class="sidebar-footer">
-        <div style="font-size:0.6875rem; opacity:0.8;">PUP e-DocuServe v1.2</div>
-        <div style="font-size:0.6875rem; color:var(--text-muted);">Biñan Campus</div>
+    <div class="sidebar-footer" style="margin-top:auto; padding:0.75rem 1rem;">
+        <div style="font-size:0.6875rem; opacity:0.8;">PUP e-DocuServe <?php if(defined('EDOCU_VERSION')) echo 'v'.EDOCU_VERSION; else echo 'v1.2'; ?></div>
+        <div style="font-size:0.6875rem; color:var(--text-muted);">Bi&ntilde;an Campus</div>
     </div>
 </div>
 

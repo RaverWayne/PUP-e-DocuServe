@@ -103,58 +103,21 @@ $current_page = 'feedback_settings';
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --sa-color: #6D1A1A; }
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
-        .sidebar { position: fixed; top: 0; left: 0; width: 230px; height: 100vh; background: #0d0d0d; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
-        .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 10px; }
-        .sidebar-brand img { height: 36px; }
-        .sidebar-brand-text { font-size: 12px; font-weight: 700; line-height: 1.3; color: white; }
-        .sidebar-brand-text span { display: block; font-size: 10px; font-weight: 400; opacity: 0.7; }
-        .sidebar-role { padding: 10px 16px; background: var(--sa-color); font-size: 11px; font-weight: 600; text-transform: uppercase; }
-        .sidebar-nav { flex: 1; padding: 10px 0; }
-        .sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 9px 16px; color: #bbb; text-decoration: none; font-size: 12px; transition: all 0.2s; }
-        .sidebar-nav a:hover { background: #1a1a1a; color: white; }
-        .sidebar-nav a.active { background: var(--sa-color); color: white; }
-        .sidebar-nav a i { width: 16px; text-align: center; font-size: 12px; }
-        .sidebar-nav .nav-section { padding: 10px 16px 4px; font-size: 10px; color: #555; text-transform: uppercase; letter-spacing: 1px; }
-        .sidebar-footer { padding: 12px 16px; border-top: 1px solid #222; font-size: 12px; color: #777; }
-        .main-content { margin-left: 230px; min-height: 100vh; display: flex; flex-direction: column; }
-        .topbar { background: white; border-bottom: 1px solid #ddd; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 99; }
-        .topbar-title { font-size: 15px; font-weight: 700; color: #333; }
-        .page-content { padding: 24px; flex: 1; max-width: 820px; }
-        .section-card { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px; }
-        .section-header { background: #f5f5f5; padding: 12px 18px; font-weight: 700; font-size: 13px; color: #333; border-bottom: 1px solid #eee; }
-        .section-body { padding: 20px; }
-        .form-label { font-size: 12px; font-weight: 600; color: #555; margin-bottom: 3px; }
-        .form-control, .form-select { font-size: 13px; border: 1px solid #ccc; border-radius: 4px; padding: 7px 10px; }
-        .form-control:focus, .form-select:focus { border-color: var(--sa-color); box-shadow: 0 0 0 2px rgba(26,35,126,0.1); }
-        .btn-save { background: var(--sa-color); color: white; border: none; padding: 10px 28px; border-radius: 4px; font-size: 13px; font-weight: 600; cursor: pointer; }
-        .btn-save:hover { background: #531313; }
-        .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        .data-table th { padding: 9px 12px; font-weight: 600; color: #555; border-bottom: 1px solid #eee; background: #f8f8f8; font-size: 12px; }
-        .data-table td { padding: 9px 12px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
-        .data-table tbody tr:hover { background: #fafafa; }
-        .data-table tbody tr:last-child td { border-bottom: none; }
-        .btn-sm-action { padding: 4px 10px; border-radius: 4px; font-size: 11px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
-        .btn-edit    { background: #3498db; color: white; }
-        .btn-edit:hover { background: #2980b9; }
-        .btn-disable { background: #e74c3c; color: white; }
-        .btn-disable:hover { background: #c0392b; }
-        .btn-enable  { background: #27ae60; color: white; }
-        .btn-enable:hover { background: #219a52; }
-        .modal-header { background: var(--sa-color); color: white; }
-        .modal-header .btn-close { filter: invert(1); }
-        .footer-admin { background: white; border-top: 1px solid #eee; padding: 12px 24px; text-align: center; font-size: 12px; color: #aaa; }
-        @media (max-width: 768px) { .main-content { margin-left: 0 !important; } }
+        .btn-edit    { background: var(--pup-maroon); color: #fff; }
+        .btn-edit:hover { background: var(--pup-maroon-dark); color: #fff; }
+        .btn-disable { background: var(--status-danger); color: #fff; }
+        .btn-disable:hover { background: #8C1A14; color: #fff; }
+        .btn-enable  { background: var(--status-success); color: #fff; }
+        .btn-enable:hover { background: #1B5E20; color: #fff; }
     </style>
 </head>
-<body>
+<body class="app-shell">
 
 <?php include 'sidebar.php'; ?>
 
 <div class="main-content">
     <div class="topbar">
-        <div class="topbar-title"><i class="fas fa-star me-2" style="color:var(--sa-color);"></i>Feedback Settings</div>
+        <div class="topbar-title"><i class="fas fa-star me-2" style="color:var(--pup-maroon);"></i>Feedback Settings</div>
         <?php $account_href = 'account_settings.php'; include __DIR__ . '/../includes/admin_topbar.php'; ?>
     </div>
 
@@ -172,7 +135,7 @@ $current_page = 'feedback_settings';
             <?= csrf_field() ?>
             <input type="hidden" name="section" value="general">
             <div class="section-card">
-                <div class="section-header"><i class="fas fa-sliders-h me-2" style="color:var(--sa-color);"></i>General Feedback Settings</div>
+                <div class="section-header"><i class="fas fa-sliders-h me-2" style="color:var(--pup-maroon);"></i>General Feedback Settings</div>
                 <div class="section-body">
                     <div class="row g-3">
                         <div class="col-md-5">
@@ -208,14 +171,14 @@ $current_page = 'feedback_settings';
 
         <!-- ══ Add Question ══ -->
         <div class="section-card">
-            <div class="section-header"><i class="fas fa-plus-circle me-2" style="color:var(--sa-color);"></i>Add Feedback Question</div>
+            <div class="section-header"><i class="fas fa-plus-circle me-2" style="color:var(--pup-maroon);"></i>Add Feedback Question</div>
             <div class="section-body">
                 <form method="POST">
                     <?= csrf_field() ?>
                     <input type="hidden" name="section" value="add_question">
                     <div class="row g-3">
                         <div class="col-12">
-                            <label class="form-label">Question Text <span style="color:var(--pup-red);">*</span></label>
+                            <label class="form-label">Question Text <span style="color:var(--pup-maroon);">*</span></label>
                             <input type="text" name="question_text" class="form-control" required
                                 placeholder="e.g. How satisfied are you with the speed of processing?">
                         </div>
@@ -248,7 +211,7 @@ $current_page = 'feedback_settings';
 
         <!-- ══ Questions List ══ -->
         <div class="section-card">
-            <div class="section-header"><i class="fas fa-list me-2" style="color:var(--sa-color);"></i>Feedback Questions (<?= count($questions) ?>)</div>
+            <div class="section-header"><i class="fas fa-list me-2" style="color:var(--pup-maroon);"></i>Feedback Questions (<?= count($questions) ?>)</div>
             <div style="overflow-x:auto;">
                 <table class="data-table">
                     <thead>
@@ -309,9 +272,7 @@ $current_page = 'feedback_settings';
 
     </div>
 
-    <div class="footer-admin">
-        &copy; <?= date('Y') ?> Polytechnic University of the Philippines &ndash; Biñan Campus | PUP e-DocuServe Super Admin
-    </div>
+    <?php include '../includes/footer_admin.php'; ?>
 </div>
 
 <!-- Edit Question Modal -->
@@ -355,7 +316,7 @@ $current_page = 'feedback_settings';
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-sm" style="background:var(--sa-color); color:white;">
+                    <button type="submit" class="btn btn-sm" style="background:var(--pup-maroon); color:white;">
                         <i class="fas fa-save me-1"></i> Save Changes
                     </button>
                 </div>

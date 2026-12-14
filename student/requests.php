@@ -597,7 +597,10 @@ function openDetails(req) {
     html += row('Documents', esc(req.documents || '-'));
     html += row('Payment Method', esc(req.payment_method || '-') + (req.payment_reference ? ' &nbsp;<code>' + esc(req.payment_reference) + '</code>' : ''));
     if (req.cashier_verified_at) {
-        html += row('Cashier Verification', '<span class="text-success fw-semibold"><i class="fas fa-check-circle me-1"></i>Verified</span>' + (req.cashier_or_number ? ' (OR #' + esc(req.cashier_or_number) + ')' : ''));
+        const cashierLine = (req.cashier_verified_name ? esc(req.cashier_verified_name) + ' &mdash; ' : '') +
+            '<span class="text-success fw-semibold"><i class="fas fa-check-circle me-1"></i>Verified</span>' +
+            (req.cashier_or_number ? ' (OR #' + esc(req.cashier_or_number) + ')' : '');
+        html += row('Cashier', cashierLine);
     }
     html += row('Purpose', esc(req.purpose));
     if (req.school_year || req.term) html += row('Academic Year / Term', (req.school_year ? 'A.Y. ' + esc(req.school_year) : '') + (req.term ? ' • ' + esc(req.term) : ''));
@@ -614,6 +617,9 @@ function openDetails(req) {
     html += row('Admin Notes', req.admin_notes ? esc(req.admin_notes) : '<span style="color:#888;">None</span>');
     if (req.payment_rejected_reason) {
         html += row('Payment Notice', '<span class="text-danger">' + esc(req.payment_rejected_reason) + '</span>');
+    }
+    if (req.admin_name) {
+        html += row('Processed by', '<i class="fas fa-user-tie me-1"></i> ' + esc(req.admin_name));
     }
     html += '</table></div>';
     document.getElementById('detailsContent').innerHTML = html;

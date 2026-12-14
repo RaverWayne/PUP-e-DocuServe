@@ -39,6 +39,9 @@ database/edocuserve_backup.sql
 generated contents/
 Edocuserve files/
 
+# Local planning and design documents
+md files/
+
 # ── Research / thesis data ────────────────────────────────────
 survey_statistical_data/
 

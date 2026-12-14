@@ -142,7 +142,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ->execute([$request_id, $currentStatus, $request_status, $admin_name, $reason]);
 
         require_once '../includes/audit_log.php';
-        logSystemAction($pdo, "Updated request {$oldReq['control_number']} to $request_status", $admin_name, $_SESSION['admin_role'], $oldReq['control_number']);
+        logSystemAction($pdo, "Updated request {$oldReq['control_number']} to $request_status", $admin_name, $_SESSION['admin_role'], $oldReq['control_number'], json_encode([
+            'old_status'  => $currentStatus ?? null,
+            'new_status'  => $request_status ?? null,
+            'admin_notes' => $admin_notes ?? null,
+        ]));
 
         $pdo->commit();
     } catch (Throwable $e) {
@@ -249,13 +253,7 @@ if (isset($_GET['id'])) {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        .filter-select { font-size: 0.75rem; padding: 0.3125rem 0.5rem; border: 1px solid var(--border); border-radius: var(--radius-control); height: 1.9375rem; background: var(--surface-card); color: var(--text-muted); cursor: pointer; }
-        .filter-select:focus { outline: none; border-color: var(--pup-maroon); }
-        .filter-select.active { border-color: var(--pup-maroon); color: var(--text); font-weight: 600; }
-        .filter-search { font-size: 0.75rem; padding: 0.3125rem 0.625rem; border: 1px solid var(--border); border-radius: var(--radius-control); width: 12.5rem; height: 1.9375rem; }
-        .filter-search:focus { outline: none; border-color: var(--pup-maroon); }
-        .filter-btn-submit { background: var(--pup-maroon); color: #fff; border: none; padding: 0.3125rem 0.75rem; border-radius: var(--radius-control); cursor: pointer; font-size: 0.8125rem; height: 1.9375rem; }
-        .filter-btn-submit:hover { background: var(--pup-maroon-dark); }
+        .filter-bar-unified .form-select.active { border-color: var(--pup-maroon); color: var(--text); font-weight: 600; }
         .detail-row { display: flex; padding: 0.4375rem 0; border-bottom: 1px solid #F3EFEA; font-size: 0.8125rem; }
         .detail-row:last-child { border-bottom: none; }
         .detail-label { width: 9.375rem; min-width: 9.375rem; font-weight: 600; color: var(--text-muted); }
@@ -263,9 +261,15 @@ if (isset($_GET['id'])) {
         .items-table th { background: var(--surface-page); padding: 0.375rem 0.625rem; font-weight: 600; border: 1px solid var(--border); }
         .items-table td { padding: 0.375rem 0.625rem; border: 1px solid #F3EFEA; }
         .items-table tfoot td { background: var(--surface-page); font-weight: 700; }
+        /* §8a table fixes */
+        #requestsTable td, #requestsTable th { padding: 0.5rem 0.75rem; }
+        #requestsTable td.col-documents { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #requestsTable th:last-child,
+        #requestsTable td:last-child { position: sticky; right: 0; background: var(--surface-card); z-index: 1; box-shadow: -2px 0 4px rgba(0,0,0,0.06); }
+        .field-error { color: var(--status-danger); font-size: 0.75rem; margin-top: 0.25rem; display: none; }
     </style>
 </head>
-<body>
+<body class="app-shell">
 
 <?php $current_page = 'requests'; include 'sidebar.php'; ?>
 <div class="main-content">
@@ -277,29 +281,29 @@ if (isset($_GET['id'])) {
     <div class="page-content">
 
         <?php if ($success): ?>
-            <div class="alert alert-success py-2 mb-3" style="font-size:13px;">
+            <div class="alert alert-success py-2 mb-3" style="font-size:0.8125rem;">
                 <i class="fas fa-check-circle me-1"></i> <?= htmlspecialchars($success) ?>
             </div>
         <?php endif; ?>
         <?php if ($error): ?>
-            <div class="alert alert-danger py-2 mb-3" style="font-size:13px;">
+            <div class="alert alert-danger py-2 mb-3" style="font-size:0.8125rem;">
                 <i class="fas fa-exclamation-circle me-1"></i> <?= htmlspecialchars($error) ?>
             </div>
         <?php endif; ?>
 
         <form method="GET" action="">
-            <div class="filter-bar">
+            <div class="filter-bar filter-bar-unified">
                 <?php
                 $payActive    = $payment_filter !== 'All';
                 $statusActive = $status_filter  !== 'All';
                 ?>
-                <select name="payment_filter" class="filter-select <?= $payActive ? 'active' : '' ?>" onchange="this.form.submit()">
+                <select name="payment_filter" class="form-select <?= $payActive ? 'active' : '' ?>" onchange="this.form.submit()">
                     <option value="All"<?= $payment_filter === 'All' ? ' selected' : '' ?>>All Payment Statuses</option>
                     <option value="Awaiting Payment"<?= $payment_filter === 'Awaiting Payment' ? ' selected' : '' ?>>Awaiting Payment</option>
                     <option value="Payment Submitted"<?= $payment_filter === 'Payment Submitted' ? ' selected' : '' ?>>Payment Submitted</option>
                     <option value="Payment Verified"<?= $payment_filter === 'Payment Verified' ? ' selected' : '' ?>>Payment Verified</option>
                 </select>
-                <select name="status_filter" class="filter-select <?= $statusActive ? 'active' : '' ?>" onchange="this.form.submit()">
+                <select name="status_filter" class="form-select <?= $statusActive ? 'active' : '' ?>" onchange="this.form.submit()">
                     <option value="All"<?= $status_filter === 'All' ? ' selected' : '' ?>>All Request Statuses</option>
                     <option value="Submitted"<?= $status_filter === 'Submitted' ? ' selected' : '' ?>>Submitted</option>
                     <option value="Being Processed"<?= $status_filter === 'Being Processed' ? ' selected' : '' ?>>Being Processed</option>
@@ -307,21 +311,21 @@ if (isset($_GET['id'])) {
                     <option value="Claimed"<?= $status_filter === 'Claimed' ? ' selected' : '' ?>>Claimed</option>
                     <option value="Cancelled"<?= $status_filter === 'Cancelled' ? ' selected' : '' ?>>Cancelled</option>
                 </select>
-                <select name="sort" class="filter-select">
+                <select name="sort" class="form-select">
                     <option value="newest" <?= $sort === 'newest' ? 'selected' : '' ?>>Newest First</option>
                     <option value="oldest" <?= $sort === 'oldest' ? 'selected' : '' ?>>Oldest First</option>
                 </select>
                 <label class="d-inline-flex align-items-center gap-1 small text-muted" style="font-size:0.78rem;">
                     <span>From:</span>
-                    <input type="date" name="date_from" value="<?= htmlspecialchars($date_from) ?>" title="From date" class="filter-select">
+                    <input type="date" name="date_from" value="<?= htmlspecialchars($date_from) ?>" title="From date" class="form-select">
                 </label>
                 <label class="d-inline-flex align-items-center gap-1 small text-muted" style="font-size:0.78rem;">
                     <span>To:</span>
-                    <input type="date" name="date_to" value="<?= htmlspecialchars($date_to) ?>" title="To date" class="filter-select">
+                    <input type="date" name="date_to" value="<?= htmlspecialchars($date_to) ?>" title="To date" class="form-select">
                 </label>
-                <input type="text" name="search" placeholder="Search name or control no." value="<?= htmlspecialchars($search) ?>" class="filter-search">
-                <button type="submit" class="filter-btn-submit"><i class="fas fa-search"></i></button>
-                <a href="manage_requests.php" style="font-size:12px; color:#888; text-decoration:none; padding:5px 8px; white-space:nowrap;"><i class="fas fa-times me-1"></i>Clear</a>
+                <input type="text" name="search" placeholder="Search name or control no." value="<?= htmlspecialchars($search) ?>" class="form-control search-input">
+                <button type="submit" class="btn btn-pup"><i class="fas fa-search me-1"></i>Filter</button>
+                <a href="manage_requests.php" class="btn-clear-filter"><i class="fas fa-times me-1"></i>Clear</a>
             </div>
         </form>
 
@@ -329,10 +333,10 @@ if (isset($_GET['id'])) {
             <div class="section-header">
                 <i class="fas fa-list me-2" style="color:var(--pup-maroon);"></i>
                 Requests
-                <span style="font-weight:400; font-size:12px; color:#888; margin-left:8px;">(<?= count($requests) ?> records)</span>
+                <span style="font-weight:400; font-size:0.75rem; color:#888; margin-left:8px;">(<?= count($requests) ?> records)</span>
             </div>
-            <div style="overflow-x:auto;">
-                <table class="data-table" role="table" aria-label="Document requests list">
+            <div class="table-responsive">
+                <table id="requestsTable" class="data-table" role="table" aria-label="Document requests list">
 
                     <thead>
                         <tr>
@@ -357,10 +361,10 @@ if (isset($_GET['id'])) {
                             <td>
                                 <?= htmlspecialchars($r['last_name'] . ', ' . $r['first_name']) ?>
                                 <?php if ($r['student_number']): ?>
-                                    <div style="font-size:11px; color:#888;"><?= htmlspecialchars($r['student_number']) ?></div>
+                                    <div style="font-size:0.6875rem; color:#888;"><?= htmlspecialchars($r['student_number']) ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td style="max-width:180px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                            <td class="col-documents">
                                 <?= htmlspecialchars($r['documents'] ?? 'N/A') ?>
                             </td>
                             <td><?= htmlspecialchars($r['purpose']) ?></td>
@@ -423,9 +427,7 @@ if (isset($_GET['id'])) {
         </div>
     </div>
 
-    <div class="footer-admin">
-        © <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus | PUP e-DocuServe Admin
-    </div>
+    <?php include '../includes/footer_admin.php'; ?>
 </div>
 
 <div class="modal fade" id="manageModal" tabindex="-1">
@@ -433,10 +435,9 @@ if (isset($_GET['id'])) {
         <div class="modal-content">
             <div class="modal-header">
                 <h6 class="modal-title"><i class="fas fa-edit me-2"></i>Manage Request</h6>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form method="POST" action="">
-                <div class="modal-body" style="font-size:13px;">
+                <div class="modal-body" style="font-size:0.8125rem;">
                     <?= csrf_field() ?>
                     <input type="hidden" name="request_id" id="mgmt_id">
 
@@ -460,14 +461,14 @@ if (isset($_GET['id'])) {
 
                     <div class="mb-3">
                         <div style="font-weight:700; margin-bottom:6px;">Requested Documents</div>
-                        <div id="mgmt_docs" style="font-size:13px; color:#555;"></div>
+                        <div id="mgmt_docs" style="font-size:0.8125rem; color:#555;"></div>
                     </div>
 
                     <div class="mb-3">
                         <div style="font-weight:700; margin-bottom:6px;">Payment</div>
                         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;" class="mb-2">
-                            <span id="mgmt_pm_badge" class="badge bg-secondary" style="font-size:12px;"></span>
-                            <span id="mgmt_pay_ref" class="badge bg-light text-dark border" style="font-size:12px;"></span>
+                            <span id="mgmt_pm_badge" class="badge bg-secondary" style="font-size:0.75rem;"></span>
+                            <span id="mgmt_pay_ref" class="badge bg-light text-dark border" style="font-size:0.75rem;"></span>
                             <span id="mgmt_slip_proof"></span>
                             <span id="mgmt_slip_receipt"></span>
                             <span id="mgmt_cashier_receipt"></span>
@@ -492,7 +493,7 @@ if (isset($_GET['id'])) {
                                 <span style="font-weight:400; color:#888;">(override)</span>
                             </label>
                             <input type="date" name="tentative_release_date" id="mgmt_release" class="form-control">
-                            <div style="font-size:11px; color:#888; margin-top:3px;">
+                            <div style="font-size:0.6875rem; color:#888; margin-top:3px;">
                                 Auto-calculated: <strong id="mgmt_release_hint" style="color:#555;">—</strong>
                                 <span style="color:#aaa;">(edit to override)</span>
                             </div>
@@ -502,12 +503,13 @@ if (isset($_GET['id'])) {
                             <input type="text" id="mgmt_total" class="form-control" readonly style="background:#f5f5f5;">
                         </div>
                         <div class="col-12">
-                            <label class="form-label">Reason for Status Change <span style="color:var(--sa-color);">*</span></label>
+                            <label class="form-label">Reason for Status Change <span style="color:var(--pup-maroon);">*</span></label>
                             <input type="text" name="change_reason" id="mgmt_reason" class="form-control" required placeholder="State the reason for this update...">
                         </div>
                         <div class="col-12">
                             <label class="form-label">Admin Notes <span style="font-weight:400; color:#888;">(visible to student)</span></label>
                             <textarea name="admin_notes" id="mgmt_notes" class="form-control" rows="3" placeholder="Add notes for the student..."></textarea>
+                            <div class="field-error" id="admin-notes-error">Please enter a cancellation reason in Admin Notes first.</div>
                         </div>
                         <div class="col-12">
                             <label class="form-label">
@@ -516,7 +518,7 @@ if (isset($_GET['id'])) {
                             </label>
                             <textarea name="custom_requirements" id="mgmt_requirements" class="form-control" rows="2"
                                 placeholder="e.g. Present original receipt, bring valid ID... (leave blank for default)"></textarea>
-                            <div style="font-size:11px; color:#888; margin-top:3px;">
+                            <div style="font-size:0.6875rem; color:#888; margin-top:3px;">
                                 If blank, student will see: <em>"No requirements needed."</em>
                             </div>
                         </div>
@@ -525,7 +527,7 @@ if (isset($_GET['id'])) {
                 <div class="modal-footer">
                     <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
                     <button type="button" id="btnRequestFeedback" class="btn btn-sm"
-                        style="display:none; background:#f39c12; color:white; border:none;">
+                        style="display:none; background:var(--pup-gold); color:var(--text); border:none;">
                         <i class="fas fa-star me-1"></i> Request Feedback
                     </button>
                     <button type="submit" class="btn btn-sm btn-outline-secondary">
@@ -581,11 +583,13 @@ function openManage(req) {
         const isManual = <?= json_encode(($settings['feedback_mode'] ?? 'automatic') === 'manual') ?>;
         fbBtn.style.display = (isClosed && isManual && !req.feedback_requested) ? 'inline-flex' : 'none';
         fbBtn.onclick = function () {
-            if (!confirm('Send a feedback prompt to this student?')) return;
-            const f = document.createElement('form');
-            f.method = 'POST'; f.action = '';
-            f.innerHTML = '<?= csrf_field() ?><input type="hidden" name="action" value="request_feedback"><input type="hidden" name="request_id" value="' + req.id + '">';
-            document.body.appendChild(f); f.submit();
+            UI.confirm({ title: 'Confirm', message: 'Send a feedback prompt to this student?', type: 'warning' }).then(function (ok) {
+                if (!ok) return;
+                const f = document.createElement('form');
+                f.method = 'POST'; f.action = '';
+                f.innerHTML = '<?= csrf_field() ?><input type="hidden" name="action" value="request_feedback"><input type="hidden" name="request_id" value="' + req.id + '">';
+                document.body.appendChild(f); f.submit();
+            });
         };
     }
 
@@ -605,7 +609,7 @@ function openManage(req) {
     const proofEl     = document.getElementById('mgmt_slip_proof');
     const receiptEl   = document.getElementById('mgmt_slip_receipt');
     const cashierRcEl = document.getElementById('mgmt_cashier_receipt');
-    proofEl.innerHTML     = req.bank_slip_path ? '<i class="fas fa-spinner fa-spin me-1"></i>Proof…' : '<span style="color:#aaa;font-size:11px;">No proof</span>';
+    proofEl.innerHTML     = req.bank_slip_path ? '<i class="fas fa-spinner fa-spin me-1"></i>Proof…' : '<span style="color:#aaa;font-size:0.6875rem;">No proof</span>';
     receiptEl.innerHTML   = req.receipt_path   ? '<i class="fas fa-spinner fa-spin me-1"></i>Receipt…' : '';
     cashierRcEl.innerHTML = req.cashier_receipt_path ? '<i class="fas fa-spinner fa-spin me-1"></i>Cashier OR…' : '';
 
@@ -616,27 +620,27 @@ function openManage(req) {
             .then(r => r.json())
             .then(data => {
                 proofEl.innerHTML = data.url
-                    ? `<button type="button" class="btn btn-sm btn-outline-secondary" style="font-size:12px;" onclick="openUnifiedPreview('${data.url}', 'Student Proof of Payment')"><i class="fas fa-eye me-1"></i>Student Proof</button>`
-                    : '<span style="color:#aaa;font-size:11px;">Proof unavailable</span>';
+                    ? `<button type="button" class="btn btn-sm btn-outline-secondary" style="font-size:0.75rem;" onclick="openUnifiedPreview('${data.url}', 'Student Proof of Payment')"><i class="fas fa-eye me-1"></i>Student Proof</button>`
+                    : '<span style="color:#aaa;font-size:0.6875rem;">Proof unavailable</span>';
             })
-            .catch(() => { proofEl.innerHTML = '<span style="color:#aaa;font-size:11px;">Could not load proof</span>'; });
+            .catch(() => { proofEl.innerHTML = '<span style="color:#aaa;font-size:0.6875rem;">Could not load proof</span>'; });
     }
     if (req.receipt_path) {
         fetch('../includes/get_slip_url.php?request_id=' + req.id + '&type=receipt')
             .then(r => r.json())
             .then(data => {
                 receiptEl.innerHTML = data.url
-                    ? `<button type="button" class="btn btn-sm btn-outline-success" style="font-size:12px;" onclick="openUnifiedPreview('${data.url}', 'Student Official Receipt')"><i class="fas fa-receipt me-1"></i>Student Receipt</button>`
-                    : '<span style="color:#aaa;font-size:11px;">Receipt unavailable</span>';
+                    ? `<button type="button" class="btn btn-sm btn-outline-success" style="font-size:0.75rem;" onclick="openUnifiedPreview('${data.url}', 'Student Official Receipt')"><i class="fas fa-receipt me-1"></i>Student Receipt</button>`
+                    : '<span style="color:#aaa;font-size:0.6875rem;">Receipt unavailable</span>';
             })
-            .catch(() => { receiptEl.innerHTML = '<span style="color:#aaa;font-size:11px;">Could not load receipt</span>'; });
+            .catch(() => { receiptEl.innerHTML = '<span style="color:#aaa;font-size:0.6875rem;">Could not load receipt</span>'; });
     }
     if (req.cashier_receipt_path) {
         fetch('../includes/get_slip_url.php?request_id=' + req.id + '&type=cashier_receipt')
             .then(r => r.json())
             .then(data => {
                 cashierRcEl.innerHTML = data.url
-                    ? `<button type="button" class="btn btn-sm btn-outline-primary" style="font-size:12px;" onclick="openUnifiedPreview('${data.url}', 'Cashier Verified Receipt')"><i class="fas fa-cash-register me-1"></i>Cashier Receipt</button>`
+                    ? `<button type="button" class="btn btn-sm btn-outline-primary" style="font-size:0.75rem;" onclick="openUnifiedPreview('${data.url}', 'Cashier Verified Receipt')"><i class="fas fa-cash-register me-1"></i>Cashier Receipt</button>`
                     : '';
             })
             .catch(() => { cashierRcEl.innerHTML = ''; });
@@ -650,8 +654,26 @@ function advanceOneWay(newPay, newStatus, defaultReason) {
     document.getElementById('mgmt_status').value  = newStatus;
     if (!reasonEl.value.trim()) reasonEl.value = defaultReason;
     if (newStatus === 'Cancelled' && !document.getElementById('mgmt_notes').value.trim()) {
-        alert('Please enter a cancellation reason in Admin Notes first.');
-        document.getElementById('mgmt_notes').focus();
+        const notesEl = document.getElementById('mgmt_notes');
+        const errorEl = document.getElementById('admin-notes-error');
+        notesEl.classList.add('is-invalid');
+        if (errorEl) {
+            errorEl.style.display = 'block';
+            errorEl.classList.add('visible');
+        }
+        notesEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        notesEl.focus();
+        if (typeof UI !== 'undefined' && UI.toast) {
+            UI.toast('error', 'Please enter a cancellation reason in Admin Notes first.');
+        }
+        notesEl.addEventListener('input', function clearErr() {
+            notesEl.classList.remove('is-invalid');
+            if (errorEl) {
+                errorEl.style.display = 'none';
+                errorEl.classList.remove('visible');
+            }
+            notesEl.removeEventListener('input', clearErr);
+        });
         return;
     }
     form.submit();
@@ -688,19 +710,19 @@ function renderOneWayActions(req) {
 <div class="modal fade" id="saveConfirmModal" tabindex="-1" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header" style="background:var(--sa-color); color:white;">
+            <div class="modal-header" style="background:var(--pup-maroon); color:white;">
                 <h6 class="modal-title"><i class="fas fa-save me-2"></i>Confirm Update</h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" style="filter:invert(1);"></button>
             </div>
-            <div class="modal-body" style="font-size:13px;">
+            <div class="modal-body" style="font-size:0.8125rem;">
                 <p class="mb-2">Save changes to request <strong id="scControlNum"></strong>?</p>
-                <table style="width:100%; font-size:12px; border-collapse:collapse;">
-                    <tr style="border-bottom:1px solid #f0f0f0;">
-                        <td style="padding:6px 0; font-weight:600; color:#555; width:150px;">Request Status</td>
+                <table style="width:100%; font-size:0.75rem; border-collapse:collapse;">
+                    <tr style="border-bottom:1px solid var(--border);">
+                        <td style="padding:6px 0; font-weight:600; color:var(--text-muted); width:150px;">Request Status</td>
                         <td id="scReqStatus"></td>
                     </tr>
                     <tr>
-                        <td style="padding:6px 0; font-weight:600; color:#555;">Payment Status</td>
+                        <td style="padding:6px 0; font-weight:600; color:var(--text-muted);">Payment Status</td>
                         <td id="scPayStatus"></td>
                     </tr>
                 </table>
@@ -709,7 +731,7 @@ function renderOneWayActions(req) {
                 <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">
                     <i class="fas fa-times me-1"></i> Cancel
                 </button>
-                <button type="button" id="scProceedBtn" class="btn btn-sm" style="background:var(--sa-color); color:white; border:none;">
+                <button type="button" id="scProceedBtn" class="btn btn-sm btn-pup">
                     <i class="fas fa-save me-1"></i> Save Changes
                 </button>
             </div>

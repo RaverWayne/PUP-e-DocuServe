@@ -6,6 +6,9 @@
  * block outbound SMTP ports (25/465/587) at the network level — the
  * HTTPS API runs over port 443, which is never blocked.
  * All outgoing email goes through sendMail().
+ *
+ * Brand palette (inline px stays — email clients require it):
+ *   Maroon #6D1A1A · Gold #D4A017 · Functional green #2E7D32 / red #B3261E
  */
 
 // Core send function
@@ -73,14 +76,14 @@ function emailWrap(string $title, string $bodyContent): string
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>' . htmlspecialchars($title) . '</title>
 </head>
-<body style="margin:0;padding:0;background:#f0f0f0;font-family:Segoe UI,Arial,sans-serif;font-size:14px;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f0f0;padding:30px 0;">
+<body style="margin:0;padding:0;background:#FAF8F5;font-family:Segoe UI,Arial,sans-serif;font-size:14px;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#FAF8F5;padding:30px 0;">
     <tr><td align="center">
-      <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
+      <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(43,37,35,0.12);">
 
         <tr>
           <td style="background:#6D1A1A;padding:24px 32px;text-align:center;">
-            <div style="color:#FFD700;font-size:11px;font-weight:600;letter-spacing:2px;text-transform:uppercase;margin-bottom:4px;">
+            <div style="color:#D4A017;font-size:11px;font-weight:600;letter-spacing:2px;text-transform:uppercase;margin-bottom:4px;">
               Polytechnic University of the Philippines — Biñan Campus
             </div>
             <div style="color:#ffffff;font-size:20px;font-weight:700;">PUP e-DocuServe</div>
@@ -95,7 +98,7 @@ function emailWrap(string $title, string $bodyContent): string
         </tr>
 
         <tr>
-          <td style="background:#f5f5f5;padding:16px 32px;text-align:center;font-size:11px;color:#999;border-top:1px solid #eee;">
+          <td style="background:#FAF8F5;padding:16px 32px;text-align:center;font-size:11px;color:#6B625D;border-top:1px solid #E7E2DC;">
             This is an automated message from PUP e-DocuServe. Please do not reply to this email.<br>
             &copy; ' . date('Y') . ' Polytechnic University of the Philippines &ndash; Biñan Campus
           </td>
@@ -116,7 +119,7 @@ function emailAccountApproved(string $firstName): string
       <p style="color:#333;line-height:1.6;">Hi <strong>' . htmlspecialchars($firstName) . '</strong>,</p>
       <p style="color:#333;line-height:1.6;">
         Great news! Your student account on <strong>PUP e-DocuServe</strong> has been
-        <strong style="color:#27ae60;">approved</strong> by the Registrar\'s Office.
+        <strong style="color:#2E7D32;">approved</strong> by the Registrar\'s Office.
         You can now log in and submit document requests.
       </p>
       <div style="text-align:center;margin:28px 0;">
@@ -139,10 +142,10 @@ function emailAccountRejected(string $firstName): string
       <p style="color:#333;line-height:1.6;">Hi <strong>' . htmlspecialchars($firstName) . '</strong>,</p>
       <p style="color:#333;line-height:1.6;">
         We regret to inform you that your student account registration on
-        <strong>PUP e-DocuServe</strong> has been <strong style="color:#e74c3c;">rejected</strong>
+        <strong>PUP e-DocuServe</strong> has been <strong style="color:#B3261E;">rejected</strong>
         by the Registrar\'s Office.
       </p>
-      <div style="background:#fff3cd;border:1px solid #ffc107;border-radius:6px;padding:14px 18px;margin:20px 0;color:#856404;font-size:13px;">
+      <div style="background:#FBF3DC;border:1px solid #D4A017;border-radius:6px;padding:14px 18px;margin:20px 0;color:#6B625D;font-size:13px;">
         <strong>What to do next:</strong> Please visit or contact the Registrar\'s Office to clarify
         your registration details and request a manual review.
       </div>
@@ -163,11 +166,11 @@ function emailRequestStatusUpdate(
     ?string $releaseDate
 ): string {
     $statusColors = [
-        'Being Processed'  => '#3498db',
-        'Ready for Pickup' => '#27ae60',
-        'Claimed'          => '#2c3e50',
-        'Cancelled'        => '#e74c3c',
-        'Submitted'        => '#95a5a6',
+        'Being Processed'  => '#6D1A1A',
+        'Ready for Pickup' => '#2E7D32',
+        'Claimed'          => '#2B2523',
+        'Cancelled'        => '#B3261E',
+        'Submitted'        => '#531313',
     ];
     $statusColor = $statusColors[$newStatus] ?? '#6D1A1A';
 
@@ -177,15 +180,15 @@ function emailRequestStatusUpdate(
         : '';
 
     $notesBlock = !empty($adminNotes)
-        ? '<div style="background:#f0f4ff;border-left:4px solid #3498db;padding:12px 16px;margin:20px 0;border-radius:0 6px 6px 0;">
-             <strong style="color:#2c3e50;">Note from Registrar:</strong>
+        ? '<div style="background:#FBF3DC;border-left:4px solid #D4A017;padding:12px 16px;margin:20px 0;border-radius:0 6px 6px 0;">
+             <strong style="color:#6D1A1A;">Note from Registrar:</strong>
              <p style="margin:6px 0 0;color:#555;">' . nl2br(htmlspecialchars($adminNotes)) . '</p>
            </div>'
         : '';
 
     $reqBlock = ($customRequirements && $customRequirements !== 'No requirements needed')
-        ? '<div style="background:#fff8e1;border-left:4px solid #FFD700;padding:12px 16px;margin:20px 0;border-radius:0 6px 6px 0;">
-             <strong style="color:#856404;">Requirements from You:</strong>
+        ? '<div style="background:#FBF3DC;border-left:4px solid #D4A017;padding:12px 16px;margin:20px 0;border-radius:0 6px 6px 0;">
+             <strong style="color:#6D1A1A;">Requirements from You:</strong>
              <p style="margin:6px 0 0;color:#555;">' . nl2br(htmlspecialchars($customRequirements)) . '</p>
            </div>'
         : '';
@@ -221,20 +224,20 @@ function emailRequestStatusUpdate(
       ' . $reqBlock . '
 
       ' . ($newStatus === 'Ready for Pickup' ? '
-      <div style="background:#d4edda;border:1px solid #c3e6cb;border-radius:6px;padding:14px 18px;margin:20px 0;color:#155724;">
+      <div style="background:#E7F2E8;border:1px solid rgba(46,125,50,0.35);border-radius:6px;padding:14px 18px;margin:20px 0;color:#2E7D32;">
         <strong>&#x2714; Your document is ready for pickup!</strong><br>
         Please visit the Registrar\'s Office during office hours to claim your document.
         Bring a valid ID and your control number.
       </div>' : '') . '
 
       ' . ($newStatus === 'Cancelled' ? '
-      <div style="background:#f8d7da;border:1px solid #f5c6cb;border-radius:6px;padding:14px 18px;margin:20px 0;color:#721c24;">
+      <div style="background:#F7E4E1;border:1px solid rgba(179,38,30,0.35);border-radius:6px;padding:14px 18px;margin:20px 0;color:#B3261E;">
         <strong>&#x26A0; Your request has been cancelled.</strong><br>
         Please contact the Registrar\'s Office for more information.
       </div>' : '') . '
 
       ' . ($newStatus === 'Claimed' ? '
-      <div style="background:#e8f4fd;border:1px solid #bee5eb;border-radius:6px;padding:14px 18px;margin:20px 0;color:#0c5460;">
+      <div style="background:#FAF8F5;border:1px solid #E7E2DC;border-radius:6px;padding:14px 18px;margin:20px 0;color:#2B2523;">
         <strong>&#x2714; Your request is complete!</strong><br>
         We\'d love to hear about your experience. Please take a moment to share your feedback — it helps us improve the service for everyone.
         <div style="text-align:center;margin-top:14px;">
@@ -259,7 +262,7 @@ function emailAdminNewRequest(array $request, array $student): string
     $studentName = trim(($student['first_name'] ?? '') . ' ' . ($student['last_name'] ?? ''));
     $docs = $request['documents'] ?? '';
     $body = '
-      <h2 style="color:#1a237e;margin:0 0 16px;">New Document Request</h2>
+      <h2 style="color:#6D1A1A;margin:0 0 16px;">New Document Request</h2>
       <p style="color:#333;line-height:1.6;">A new student request has been submitted. Here are the details:</p>
       <table width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;font-size:13px;">
         <tr><td style="padding:6px 0;color:#555;font-weight:600;width:180px;">Control Number:</td>
@@ -278,7 +281,7 @@ function emailAdminNewRequest(array $request, array $student): string
             <td style="padding:6px 0;color:#333;">' . date('m/d/Y h:i A', strtotime($request['date_filed'] ?? 'now')) . '</td></tr>
       </table>
       <div style="text-align:center;margin:28px 0;">
-        <a href="' . ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/edocuserve/auth/login.php" style="background:#1a237e;color:#ffffff;text-decoration:none;padding:12px 32px;border-radius:5px;font-weight:600;font-size:14px;display:inline-block;">Log In to Admin Panel</a>
+        <a href="' . ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/edocuserve/auth/login.php" style="background:#6D1A1A;color:#ffffff;text-decoration:none;padding:12px 32px;border-radius:5px;font-weight:600;font-size:14px;display:inline-block;">Log In to Admin Panel</a>
       </div>';
     return emailWrap('New Request — ' . ($request['control_number'] ?? ''), $body);
 }
@@ -305,7 +308,7 @@ function emailAdminNewRegistration(array $student): string
 {
     $studentName = trim(($student['first_name'] ?? '') . ' ' . ($student['last_name'] ?? ''));
     $body = '
-      <h2 style="color:#1a237e;margin:0 0 16px;">New Student Registration</h2>
+      <h2 style="color:#6D1A1A;margin:0 0 16px;">New Student Registration</h2>
       <p style="color:#333;line-height:1.6;">A new student account has been registered and is pending your approval. Here are the details:</p>
       <table width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;font-size:13px;">
         <tr><td style="padding:6px 0;color:#555;font-weight:600;width:180px;">Student Name:</td>
@@ -366,7 +369,7 @@ function emailPasswordReset(string $firstName, string $resetUrl, int $expiryMinu
         If you did not request a password reset, you can safely ignore this email &mdash;
         your password will remain unchanged.
       </p>
-      <div style="background:#fff3cd;border:1px solid #ffc107;border-radius:6px;padding:12px 16px;margin:20px 0;font-size:12px;color:#856404;">
+      <div style="background:#FBF3DC;border:1px solid #D4A017;border-radius:6px;padding:12px 16px;margin:20px 0;font-size:12px;color:#6B625D;">
         <strong>Security tip:</strong> Never share this link with anyone. PUP staff will never ask for your password.
       </div>';
     return emailWrap('Password Reset — PUP e-DocuServe', $body);
@@ -393,9 +396,58 @@ function emailVerifyAddress(string $firstName, string $verifyUrl): string
         This link will expire in <strong>24 hours</strong>. If you did not register on
         PUP e-DocuServe, you can safely ignore this email.
       </p>
-      <div style="background:#fff3cd;border:1px solid #ffc107;border-radius:6px;padding:12px 16px;margin:20px 0;font-size:12px;color:#856404;">
+      <div style="background:#FBF3DC;border:1px solid #D4A017;border-radius:6px;padding:12px 16px;margin:20px 0;font-size:12px;color:#6B625D;">
         <strong>Note:</strong> Your account will not be created until you verify this email address.
         After verification, the Registrar\'s Office will review and approve your account.
       </div>';
     return emailWrap('Verify Your Email — PUP e-DocuServe', $body);
+}
+
+// Template: Cashier Verified Payment (sent to Registrar Admin recipients)
+function emailCashierPaymentVerified(string $cashierName, string $controlNumber, string $studentName, ?string $orNumber): string
+{
+    $orRow = $orNumber
+        ? '<tr><td style="padding:6px 0;color:#555;font-weight:600;width:180px;">OR Number:</td>
+                <td style="padding:6px 0;color:#333;">' . htmlspecialchars($orNumber) . '</td></tr>'
+        : '';
+    $body = '
+      <h2 style="color:#6D1A1A;margin:0 0 16px;">Cashier Verified a Payment</h2>
+      <p style="color:#333;line-height:1.6;">
+        Cashier <strong>' . htmlspecialchars($cashierName) . '</strong> verified payment for the request below:
+      </p>
+      <table width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;font-size:13px;">
+        <tr><td style="padding:6px 0;color:#555;font-weight:600;width:180px;">Control Number:</td>
+            <td style="padding:6px 0;color:#333;font-weight:700;">' . htmlspecialchars($controlNumber) . '</td></tr>
+        <tr><td style="padding:6px 0;color:#555;font-weight:600;">Student:</td>
+            <td style="padding:6px 0;color:#333;">' . htmlspecialchars($studentName) . '</td></tr>
+        ' . $orRow . '
+      </table>
+      <div style="background:#FBF3DC;border-left:4px solid #D4A017;padding:12px 16px;margin:20px 0;border-radius:0 6px 6px 0;color:#555;">
+        Please cross-check the Cashier receipt against the student\'s upload in Manage Requests and proceed to processing.
+      </div>';
+    return emailWrap('Cashier Verified Payment — ' . $controlNumber, $body);
+}
+
+// Template: Payment Re-upload Needed (sent to the student after cashier rejection)
+function emailPaymentReuploadNeeded(string $firstName, string $controlNumber, string $reason): string
+{
+    $body = '
+      <h2 style="color:#6D1A1A;margin:0 0 16px;">Payment Re-upload Needed</h2>
+      <p style="color:#333;line-height:1.6;">Dear <strong>' . htmlspecialchars($firstName) . '</strong>,</p>
+      <p style="color:#333;line-height:1.6;">
+        Your payment proof for request <strong>' . htmlspecialchars($controlNumber) . '</strong> needs attention:
+      </p>
+      <div style="background:#F7E4E1;border-left:4px solid #B3261E;padding:12px 16px;margin:20px 0;border-radius:0 6px 6px 0;color:#555;">
+        <strong>Reason:</strong> ' . nl2br(htmlspecialchars($reason)) . '
+      </div>
+      <div style="text-align:center;margin:24px 0;">
+        <a href="' . ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/edocuserve/auth/login.php?redirect=student%2Frequests.php"
+           style="background:#6D1A1A;color:#ffffff;text-decoration:none;padding:12px 32px;border-radius:5px;font-weight:600;font-size:14px;display:inline-block;">
+          Upload a New Proof
+        </a>
+      </div>
+      <p style="color:#888;font-size:12px;line-height:1.6;">
+        Please upload a valid proof of payment and reference number in your Requests tab.
+      </p>';
+    return emailWrap('Payment Re-upload Needed — ' . $controlNumber, $body);
 }

@@ -49,22 +49,6 @@ $recent = $pdo->query("
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/theme.css">
-    <style>
-        :root { --pup-red: #6D1A1A; }
-        /* Page-specific summary card color variants */
-        .card-orange { border-left-color: var(--pup-gold); }
-        .card-orange .card-icon { background: var(--pup-gold); }
-        .card-blue { border-left-color: var(--pup-maroon); }
-        .card-blue .card-icon { background: var(--pup-maroon); }
-        .card-purple { border-left-color: var(--text-muted); }
-        .card-purple .card-icon { background: var(--text-muted); }
-        .card-dark { border-left-color: var(--text-muted); }
-        .card-dark .card-icon { background: var(--text-muted); }
-        .card-yellow { border-left-color: var(--pup-gold); }
-        .card-yellow .card-icon { background: var(--pup-gold); }
-        .card-teal { border-left-color: var(--text-muted); }
-        .card-teal .card-icon { background: var(--text-muted); }
-    </style>
 </head>
 <body class="app-shell">
 
@@ -72,29 +56,29 @@ $recent = $pdo->query("
 
 <div class="main-content">
     <div class="topbar">
-        <div class="topbar-title"><i class="fas fa-tachometer-alt me-2" style="color:var(--pup-red);"></i>Dashboard</div>
+        <div class="topbar-title"><i class="fas fa-tachometer-alt me-2" style="color:var(--pup-maroon);"></i>Dashboard</div>
         <?php $account_href = 'account_settings.php'; include __DIR__ . '/../includes/admin_topbar.php'; ?>
     </div>
 
     <div class="page-content">
 
         <div class="summary-grid" style="grid-template-columns: repeat(3, 1fr);">
-            <div class="summary-card card-red">
-                <div class="card-icon"><i class="fas fa-file-alt"></i></div>
+            <div class="summary-card stat-card-maroon">
+                <div class="card-icon stat-icon-maroon icon-chip--solid"><i class="fas fa-file-alt"></i></div>
                 <div class="card-info">
                     <div class="card-num"><?= $total ?></div>
                     <div class="card-label">Total Requests</div>
                 </div>
             </div>
-            <div class="summary-card card-orange">
-                <div class="card-icon"><i class="fas fa-clock"></i></div>
+            <div class="summary-card stat-card-submitted">
+                <div class="card-icon stat-icon-submitted icon-chip--solid"><i class="fas fa-clock"></i></div>
                 <div class="card-info">
                     <div class="card-num"><?= $pending ?></div>
                     <div class="card-label">Pending</div>
                 </div>
             </div>
-            <div class="summary-card card-blue">
-                <div class="card-icon"><i class="fas fa-spinner"></i></div>
+            <div class="summary-card stat-card-processing">
+                <div class="card-icon stat-icon-processing icon-chip--solid"><i class="fas fa-spinner"></i></div>
                 <div class="card-info">
                     <div class="card-num"><?= $processing ?></div>
                     <div class="card-label">Processing</div>
@@ -103,22 +87,22 @@ $recent = $pdo->query("
         </div>
 
         <div class="summary-grid" style="grid-template-columns: repeat(3, 1fr); margin-top: -8px;">
-            <div class="summary-card card-green">
-                <div class="card-icon"><i class="fas fa-check-circle"></i></div>
+            <div class="summary-card stat-card-ready">
+                <div class="card-icon stat-icon-ready icon-chip--solid"><i class="fas fa-check-circle"></i></div>
                 <div class="card-info">
                     <div class="card-num"><?= $ready ?></div>
                     <div class="card-label">Ready for Pickup</div>
                 </div>
             </div>
-            <div class="summary-card card-dark">
-                <div class="card-icon"><i class="fas fa-box"></i></div>
+            <div class="summary-card stat-card-claimed">
+                <div class="card-icon stat-icon-claimed icon-chip--solid"><i class="fas fa-box"></i></div>
                 <div class="card-info">
                     <div class="card-num"><?= $claimed ?></div>
                     <div class="card-label">Claimed</div>
                 </div>
             </div>
-            <div class="summary-card card-purple">
-                <div class="card-icon"><i class="fas fa-hourglass-half"></i></div>
+            <div class="summary-card stat-card-payment">
+                <div class="card-icon stat-icon-payment icon-chip--solid"><i class="fas fa-hourglass-half"></i></div>
                 <div class="card-info">
                     <div class="card-num"><?= $pending_payment ?></div>
                     <div class="card-label">Pending Verification</div>
@@ -138,7 +122,7 @@ $recent = $pdo->query("
 
         <div class="section-card">
             <div class="section-header">
-                <span><i class="fas fa-history me-2" style="color:var(--pup-red);"></i>Recent Requests</span>
+                <span><i class="fas fa-history me-2" style="color:var(--pup-maroon);"></i>Recent Requests</span>
                 <a href="manage_requests.php" class="btn-sm-action btn-manage">View All</a>
             </div>
             <div style="overflow-x:auto;">
@@ -196,9 +180,7 @@ $recent = $pdo->query("
 
     </div>
 
-    <div class="footer-admin">
-        © <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus | PUP e-DocuServe Admin
-    </div>
+    <?php include '../includes/footer_admin.php'; ?>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>

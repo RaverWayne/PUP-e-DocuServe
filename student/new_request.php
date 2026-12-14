@@ -57,10 +57,22 @@ $isFirstYear    = ((int)($user['year_admitted'] ?? 0) >= (int)date('Y')) && ($pr
 
 function isDocOrderable(array $doc, bool $isGradOrAlumni, bool $isFirstYear): bool {
     $name = $doc['document_name'] ?? '';
+    // Diploma: graduates and alumni only
     if (stripos($name, 'Diploma') !== false && !$isGradOrAlumni) {
         return false;
     }
-    if (stripos($name, 'Transcript of Records') !== false && $isFirstYear) {
+    // Transcript of Records (excluding Per Page): not available to 1st-year undergrads
+    if (stripos($name, 'Transcript of Records') !== false
+        && stripos($name, 'Per Page') === false
+        && $isFirstYear) {
+        return false;
+    }
+    // CAV/DFA: graduates and alumni only
+    if (stripos($name, 'CAV') !== false && !$isGradOrAlumni) {
+        return false;
+    }
+    // Honorable Dismissal: currently enrolled students only (not graduates/alumni)
+    if (stripos($name, 'Honorable Dismissal') !== false && $isGradOrAlumni) {
         return false;
     }
     return true;
@@ -226,31 +238,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
         :root { --pup-red: #6D1A1A; }
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 15px; }
-
-        /* Navbar */
-        .navbar-pup { background: var(--pup-red); padding: 8px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 6px rgba(0,0,0,0.3); position: sticky; top: 0; z-index: 999; }
-        .navbar-pup .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-        .navbar-pup .brand img { height: 38px; }
-        .navbar-pup .brand-text { color: white; font-size: 13px; font-weight: 600; line-height: 1.3; }
-        .navbar-pup .brand-text span { display: block; font-size: 11px; font-weight: 400; opacity: 0.85; }
-        .dropdown-toggle { background: none; border: none; color: white; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
-        .dropdown-toggle:focus { box-shadow: none; }
-
-        /* Tabs */
-        .tabs-bar { background: white; border-bottom: 1px solid #ddd; padding: 0 20px; }
-        .tabs-bar .nav-tabs { border-bottom: none; overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-        .tabs-bar .nav-tabs::-webkit-scrollbar { display: none; }
-        .tabs-bar .nav-link { color: #555; font-size: 13px; padding: 12px 16px; border: none; border-bottom: 3px solid transparent; border-radius: 0; text-decoration: none; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-        .tabs-bar .nav-link:hover { color: var(--pup-red); }
-        .tabs-bar .nav-link.active { color: var(--pup-red); border-bottom-color: var(--pup-red); font-weight: 600; }
-
-        /* Layout */
-        .content-wrapper { max-width: 980px; margin: 24px auto; padding: 0 16px 40px; }
-
-        /* Section cards */
-        .section-card { background: white; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 20px; overflow: hidden; }
-        .section-header { background: #e8e8e8; padding: 12px 18px; font-weight: 700; font-size: 14px; color: #333; border-bottom: 1px solid #ddd; display: flex; align-items: center; gap: 10px; }
+        body { font-size: 15px; }
         .section-num { background: var(--pup-red); color: white; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
         .section-body { padding: 18px 22px; }
 
@@ -274,7 +262,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         /* Document table */
         .doc-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-        .doc-table thead tr { background: #e8e8e8; }
+        .doc-table thead tr { background: #FBF9F6; }
         .doc-table th { padding: 10px 12px; font-weight: 600; color: #333; border: 1px solid #ddd; font-size: 13px; }
         .doc-table td { padding: 9px 12px; border: 1px solid #eee; vertical-align: middle; }
         .doc-table tbody tr:hover { background: #fafafa; }
@@ -325,12 +313,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         /* Success */
         .success-box { background: #eaf4e8; border: 1px solid #b8ddb4; border-radius: 6px; padding: 28px; text-align: center; }
-        .success-box h4 { color: #2d6a27; }
+        .success-box h4 { color: var(--status-success); }
         .control-num { font-size: 22px; font-weight: 700; color: var(--pup-red); margin: 10px 0; }
 
         /* Modals */
-        .modal-header { background: var(--pup-red); color: white; }
-        .modal-header .btn-close { filter: invert(1); }
         .summary-table { width: 100%; border-collapse: collapse; font-size: 14px; }
         .summary-table th { background: #f5f5f5; padding: 8px 12px; font-size: 13px; color: #555; border-bottom: 1px solid #ddd; }
         .summary-table td { padding: 8px 12px; border-bottom: 1px solid #f0f0f0; }
@@ -344,9 +330,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .hint-text { font-size: 13px; color: #777; margin-bottom: 8px; }
         .scroll-hint { display: none; font-size: 12px; color: #aaa; text-align: center; margin-bottom: 4px; }
 
-        .footer-pup { background: #f8f8f8; border-top: 1px solid #ddd; padding: 12px 20px; text-align: center; font-size: 12px; color: #666; }
-        .footer-pup a { color: var(--pup-red); text-decoration: none; }
-
         @media (max-width: 600px) {
             .doc-table-wrapper { overflow-x: auto; -webkit-overflow-scrolling: touch; }
             .doc-table { min-width: 480px; }
@@ -359,7 +342,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     </style>
 </head>
-<body>
+<body class="app-shell">
 
 <nav class="navbar-pup">
     <a href="index.php" class="brand">
@@ -407,7 +390,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <strong><?= htmlspecialchars($pending_feedback_request['control_number']) ?></strong>
         (<?= htmlspecialchars($pending_feedback_request['request_status']) ?>).
         <a href="feedback.php?request_id=<?= (int)$pending_feedback_request['id'] ?>"
-           class="btn btn-sm ms-2 mt-1" style="background:#f1b800; color:#333; font-size:13px; font-weight:600; border:none;">
+           class="btn btn-sm ms-2 mt-1" style="background:var(--pup-gold); color:#333; font-size:13px; font-weight:600; border:none;">
             <i class="fas fa-star me-1"></i> Give Feedback
         </a>
     </div>
@@ -421,11 +404,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <?php if ($success): ?>
 <div class="section-card">
     <div class="section-header">
-        <i class="fas fa-check-circle" style="color:#27ae60;"></i> Request Submitted
+        <i class="fas fa-check-circle" style="color:var(--status-success);"></i> Request Submitted
     </div>
     <div class="section-body">
         <div class="success-box">
-            <i class="fas fa-check-circle" style="font-size:44px; color:#27ae60;"></i>
+            <i class="fas fa-check-circle" style="color:var(--status-success);"></i>
             <h4 class="mt-3">Request Submitted Successfully!</h4>
             <div class="control-num"><?= htmlspecialchars($control_number) ?></div>
             <p style="color:#555; font-size:14px;">Follow the steps in the popup to complete your payment.</p>
@@ -438,14 +421,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <form method="POST" action="" id="requestForm">
     <?= csrf_field() ?>
 
+    <div class="section-card">
+        <div class="section-body">
+
     <!-- ═══════════════════════════════════
          SECTION 1 — DOCUMENTS
     ═══════════════════════════════════ -->
-    <div class="section-card">
-        <div class="section-header">
-            <span class="section-num">1</span> Documents
+        <div class="d-flex align-items-center gap-2 mb-3">
+            <span class="section-num">1</span>
+            <h5 class="mb-0">Documents</h5>
         </div>
-        <div class="section-body">
 
             <!-- Student info (read-only) -->
             <div class="info-fields">
@@ -576,17 +561,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <span class="totals-amount">&#8369; <span id="grandTotal">0.00</span></span>
             </div>
 
-        </div>
-    </div>
-
     <!-- ═══════════════════════════════════
          SECTION 2 — PURPOSE
     ═══════════════════════════════════ -->
-    <div class="section-card">
-        <div class="section-header">
-            <span class="section-num">2</span> Purpose of Request
+        <hr class="my-3">
+        <div class="d-flex align-items-center gap-2 mb-3">
+            <span class="section-num">2</span>
+            <h5 class="mb-0">Purpose of Request</h5>
         </div>
-        <div class="section-body">
             <div class="row g-3">
                 <div class="col-md-6">
                     <label class="form-label">Purpose <span style="color:var(--pup-red);">*</span></label>
@@ -607,17 +589,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         value="<?= htmlspecialchars($_POST['purpose_other'] ?? '') ?>">
                 </div>
             </div>
-        </div>
-    </div>
 
     <!-- ═══════════════════════════════════
          SECTION 3 — PAYMENT METHOD
     ═══════════════════════════════════ -->
-    <div class="section-card">
-        <div class="section-header">
-            <span class="section-num">3</span> Payment Method
+        <hr class="my-3">
+        <div class="d-flex align-items-center gap-2 mb-3">
+            <span class="section-num">3</span>
+            <h5 class="mb-0">Payment Method</h5>
         </div>
-        <div class="section-body">
 
             <div class="payment-cards">
                 <div class="payment-card">
@@ -727,8 +707,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
             </div>
 
-        </div>
-    </div>
+        </div><!-- /.section-body (outer canvas) -->
+    </div><!-- /.section-card (outer canvas) -->
 
     <div class="text-end">
         <button type="button" class="btn-submit-req" onclick="openOrderSummary()">
@@ -888,9 +868,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/ui-dialogs.js"></script>
 <script>
 const wnMethod  = <?= json_encode($submitted_payment_method) ?>;
 const torDocIds = <?= json_encode(array_map('intval', $tor_doc_ids)) ?>;
+
+// Student eligibility context (injected server-side)
+const studentStatus      = <?= json_encode(strtolower(trim($user['program_status'] ?? ''))) ?>;
+const studentYearAdmitted = <?= json_encode((int)($user['year_admitted'] ?? 0)) ?>;
+const currentYear        = <?= date('Y') ?>;
+const isGradOrAlumni     = ['graduate', 'graduated', 'alumni'].includes(studentStatus);
+const isFirstYearUndergrad = (studentYearAdmitted >= currentYear) && (studentStatus === 'undergraduate');
+
+// Per-document ineligibility reasons (keyed by doc id)
+const docIneligibleReasons = {};
+<?php foreach ($all_docs as $doc):
+    $name   = $doc['document_name'] ?? '';
+    $docId  = (int)$doc['id'];
+    $reason = '';
+    if (stripos($name, 'Diploma') !== false) {
+        $reason = 'Only available to graduates and alumni.';
+    } elseif (stripos($name, 'Transcript of Records') !== false && stripos($name, 'Per Page') === false) {
+        $reason = 'Not available to first-year undergraduate students.';
+    } elseif (stripos($name, 'CAV') !== false) {
+        $reason = 'Only available to graduates and alumni.';
+    } elseif (stripos($name, 'Honorable Dismissal') !== false) {
+        $reason = 'Only available to currently enrolled students.';
+    }
+    if ($reason !== ''):
+?>
+docIneligibleReasons[<?= $docId ?>] = <?= json_encode($reason) ?>;
+<?php endif; endforeach; ?>
 
 const wnSteps = {
     'Direct Payment (Cashier)': [
@@ -921,6 +929,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('purposeOtherInput').required = true;
     }
     showPaymentDetail();
+    applyEligibilityRestrictions();
 });
 
 function showCategory(cat, btn) {
@@ -937,8 +946,47 @@ function validateQty(input) {
     input.value = v;
 }
 
+// Apply eligibility restrictions to document rows based on student status
+function applyEligibilityRestrictions() {
+    document.querySelectorAll('input[name="doc_ids[]"]').forEach(cb => {
+        const docId  = parseInt(cb.value);
+        const reason = docIneligibleReasons[docId];
+        if (!reason) return;
+
+        let ineligible = false;
+        // Diploma / CAV: grad or alumni only
+        const name = (document.getElementById('docname_' + docId)?.value || '').toLowerCase();
+        if (name.includes('diploma') || name.includes('cav')) {
+            ineligible = !isGradOrAlumni;
+        }
+        // TOR (non-per-page): not for 1st-year undergrad
+        if (name.includes('transcript of records') && !name.includes('per page')) {
+            ineligible = isFirstYearUndergrad;
+        }
+        // Honorable Dismissal: enrolled only (not grad/alumni)
+        if (name.includes('honorable dismissal')) {
+            ineligible = isGradOrAlumni;
+        }
+
+        if (ineligible) {
+            cb.disabled  = true;
+            cb.checked   = false;
+            const row    = cb.closest('tr');
+            if (row) {
+                row.style.opacity       = '0.5';
+                row.style.pointerEvents = 'none';
+                row.title               = reason;
+                row.onclick             = null;
+            }
+            const qty = document.getElementById('qty_' + docId);
+            if (qty) qty.disabled = true;
+        }
+    });
+}
+
 function rowClickDoc(docId) {
     const cb   = document.getElementById('doc_' + docId);
+    if (cb.disabled) return;
     cb.checked = !cb.checked;
     toggleDoc(docId, torDocIds.includes(parseInt(docId)));
 }
@@ -1011,16 +1059,16 @@ function openOrderSummary() {
     const otherInp   = document.getElementById('purposeOtherInput');
     const pmRadio    = form.querySelector('input[name="payment_method"]:checked');
 
-    if (!aySel?.value)   { alert('Please select an academic year.'); aySel?.focus(); return; }
-    if (!termSel?.value) { alert('Please select a term.'); termSel?.focus(); return; }
-    if (!purpSel?.value) { alert('Please select a purpose.'); purpSel?.focus(); return; }
+    if (!aySel?.value)   { UI.alert({ title: 'Notice', message: 'Please select an academic year.', type: 'warning' }); aySel?.focus(); return; }
+    if (!termSel?.value) { UI.alert({ title: 'Notice', message: 'Please select a term.', type: 'warning' }); termSel?.focus(); return; }
+    if (!purpSel?.value) { UI.alert({ title: 'Notice', message: 'Please select a purpose.', type: 'warning' }); purpSel?.focus(); return; }
     if (purpSel.value === 'Others' && !otherInp?.value.trim()) {
-        alert('Please specify your purpose.'); otherInp?.focus(); return;
+        UI.alert({ title: 'Notice', message: 'Please specify your purpose.', type: 'warning' }); otherInp?.focus(); return;
     }
-    if (!pmRadio) { alert('Please select a payment method.'); return; }
+    if (!pmRadio) { UI.alert({ title: 'Notice', message: 'Please select a payment method.', type: 'warning' }); return; }
 
     const sel = [...form.querySelectorAll('input[name="doc_ids[]"]:checked')];
-    if (sel.length === 0) { alert('Please select at least one document.'); return; }
+    if (sel.length === 0) { UI.alert({ title: 'Notice', message: 'Please select at least one document.', type: 'warning' }); return; }
 
     const displayPurpose = (purpSel.value === 'Others' && otherInp?.value.trim())
         ? 'Others: ' + otherInp.value.trim() : purpSel.value;

@@ -109,77 +109,43 @@ $current_page = 'documents';
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --sa-color: #6D1A1A; }
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
-        .sidebar { position: fixed; top: 0; left: 0; width: 230px; height: 100vh; background: #0d0d0d; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
-        .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 10px; }
-        .sidebar-brand img { height: 36px; }
-        .sidebar-brand-text { font-size: 12px; font-weight: 700; line-height: 1.3; color: white; }
-        .sidebar-brand-text span { display: block; font-size: 10px; font-weight: 400; opacity: 0.7; }
-        .sidebar-role { padding: 10px 16px; background: var(--sa-color); font-size: 11px; font-weight: 600; text-transform: uppercase; }
-        .sidebar-nav { flex: 1; padding: 10px 0; }
-        .sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 9px 16px; color: #bbb; text-decoration: none; font-size: 12px; transition: all 0.2s; }
-        .sidebar-nav a:hover { background: #1a1a1a; color: white; }
-        .sidebar-nav a.active { background: var(--sa-color); color: white; }
-        .sidebar-nav a i { width: 16px; text-align: center; font-size: 12px; }
-        .sidebar-nav .nav-section { padding: 10px 16px 4px; font-size: 10px; color: #555; text-transform: uppercase; letter-spacing: 1px; }
-        .sidebar-footer { padding: 12px 16px; border-top: 1px solid #222; font-size: 12px; color: #777; }
-        .sidebar-footer a { color: #f66; text-decoration: none; }
-        .main-content { margin-left: 230px; min-height: 100vh; display: flex; flex-direction: column; }
-        .topbar { background: white; border-bottom: 1px solid #ddd; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 99; }
-        .topbar-title { font-size: 15px; font-weight: 700; color: #333; }
-        .page-content { padding: 24px; flex: 1; }
-        .section-card { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px; }
-        .section-header { background: #f5f5f5; padding: 12px 18px; font-weight: 700; font-size: 13px; color: #333; border-bottom: 1px solid #eee; }
-        .section-body { padding: 20px; }
-        .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-        .data-table th { padding: 9px 12px; font-weight: 600; color: #555; border-bottom: 1px solid #eee; background: #f8f8f8; }
-        .data-table td { padding: 9px 12px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
-        .data-table tbody tr:hover { background: #fafafa; }
-        .data-table tbody tr:last-child td { border-bottom: none; }
-        .form-label { font-size: 12px; font-weight: 600; color: #555; margin-bottom: 3px; }
-        .form-label .public-note { font-weight: 400; color: #e67e22; font-size: 11px; }
-        .form-control, .form-select { font-size: 13px; border: 1px solid #ccc; border-radius: 4px; padding: 7px 10px; }
-        .form-control:focus, .form-select:focus { border-color: var(--sa-color); box-shadow: 0 0 0 2px rgba(26,35,126,0.1); }
-        .field-hint { font-size: 11px; color: #999; margin-top: 3px; }
-        .btn-add { background: var(--sa-color); color: white; border: none; padding: 8px 20px; border-radius: 4px; font-size: 13px; font-weight: 600; cursor: pointer; }
-        .btn-add:hover { background: #531313; }
-        .btn-sm-action { padding: 4px 10px; border-radius: 4px; font-size: 11px; border: none; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
-        .btn-edit { background: #3498db; color: white; }
-        .btn-edit:hover { background: #2980b9; }
-        .btn-disable { background: #e74c3c; color: white; }
-        .btn-disable:hover { background: #c0392b; }
-        .btn-enable { background: #27ae60; color: white; }
-        .btn-enable:hover { background: #219a52; }
-        .clearance-badge { background: #fdecea; color: #c0392b; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 10px; border: 1px solid #e74c3c; white-space: nowrap; }
-        .modal-header { background: var(--sa-color); color: white; }
-        .modal-header .btn-close { filter: invert(1); }
-        .footer-admin { background: white; border-top: 1px solid #eee; padding: 12px 24px; text-align: center; font-size: 12px; color: #aaa; }
-        .public-facing-note { background: #fff8e1; border: 1px solid #ffc107; border-left: 4px solid #e67e22; border-radius: 6px; padding: 10px 14px; font-size: 12px; color: #856404; margin-bottom: 16px; }
+        .btn-edit  { background: var(--pup-maroon); color: #fff; }
+        .btn-edit:hover { background: var(--pup-maroon-dark); color: #fff; }
+        .btn-disable { background: var(--status-danger); color: #fff; }
+        .btn-disable:hover { background: #8C1A14; color: #fff; }
+        .btn-enable  { background: var(--status-success); color: #fff; }
+        .btn-enable:hover  { background: #1B5E20; color: #fff; }
+        .ann-card { border-left: 0.25rem solid var(--pup-maroon); }
+        .ann-card.inactive { border-left-color: var(--border); opacity: 0.7; }
+        .public-facing-note-inline {
+            font-weight: 400;
+            color: var(--pup-gold);
+            font-size: 0.6875rem;
+        }
     </style>
 </head>
-<body>
+<body class="app-shell">
 
 <?php include 'sidebar.php'; ?>
 
 <div class="main-content">
     <div class="topbar">
-        <div class="topbar-title"><i class="fas fa-file-invoice me-2" style="color:var(--sa-color);"></i>Manage Documents</div>
+        <div class="topbar-title"><i class="fas fa-file-invoice me-2" style="color:var(--pup-maroon);"></i>Manage Documents</div>
         <?php $account_href = 'account_settings.php'; include __DIR__ . '/../includes/admin_topbar.php'; ?>
     </div>
 
     <div class="page-content">
 
         <?php if ($success): ?>
-            <div class="alert alert-success py-2 mb-3" style="font-size:13px;"><i class="fas fa-check-circle me-1"></i> <?= htmlspecialchars($success) ?></div>
+            <div class="alert alert-success py-2 mb-3" style="font-size:0.8125rem;"><i class="fas fa-check-circle me-1"></i> <?= htmlspecialchars($success) ?></div>
         <?php endif; ?>
         <?php if ($error): ?>
-            <div class="alert alert-danger py-2 mb-3" style="font-size:13px;"><i class="fas fa-exclamation-circle me-1"></i> <?= htmlspecialchars($error) ?></div>
+            <div class="alert alert-danger py-2 mb-3" style="font-size:0.8125rem;"><i class="fas fa-exclamation-circle me-1"></i> <?= htmlspecialchars($error) ?></div>
         <?php endif; ?>
 
         <div class="section-card">
             <div class="section-header" style="cursor:pointer;" onclick="document.getElementById('addDocBody').classList.toggle('d-none')">
-                <span><i class="fas fa-plus-circle me-2" style="color:var(--sa-color);"></i>Add New Document</span>
+                <span><i class="fas fa-plus-circle me-2" style="color:var(--pup-maroon);"></i>Add New Document</span>
                 <button type="button" class="btn btn-pup btn-sm"><i class="fas fa-plus me-1"></i>Toggle Form</button>
             </div>
             <div class="section-body d-none" id="addDocBody">
@@ -187,17 +153,17 @@ $current_page = 'documents';
                     <?= csrf_field() ?>
                     <input type="hidden" name="action" value="add">
 
-                    <div class="row g-3 mb-3">
+                    <div class="row g-3 mb-3 align-items-start">
                         <div class="col-md-4">
-                            <label class="form-label">Document Name <span style="color:var(--pup-red);">*</span></label>
+                            <label class="form-label">Document Name <span style="color:var(--pup-maroon);">*</span></label>
                             <input type="text" name="document_name" class="form-control" placeholder="Document Name" required>
                         </div>
                         <div class="col-md-2">
-                            <label class="form-label">Price (₱) <span style="color:var(--pup-red);">*</span></label>
+                            <label class="form-label">Price (&#8369;) <span style="color:var(--pup-maroon);">*</span></label>
                             <input type="number" name="price" class="form-control" placeholder="0.00" step="0.01" min="0" required>
                         </div>
-                        <div class="col-md-3">
-                            <label class="form-label">Category <span style="color:var(--pup-red);">*</span></label>
+                        <div class="col-md-2">
+                            <label class="form-label">Category <span style="color:var(--pup-maroon);">*</span></label>
                             <select name="category" class="form-select" required>
                                 <option value="">-- Select Category --</option>
                                 <?php foreach ($categories as $c): ?>
@@ -205,16 +171,16 @@ $current_page = 'documents';
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="col-md-1">
-                            <label class="form-label">Base Working Days</label>
+                        <div class="col-md-2">
+                            <label class="form-label">Base Days</label>
                             <input type="number" name="processing_days" class="form-control" value="3" min="1" title="Legacy base processing days">
                         </div>
                         <div class="col-md-1">
-                            <label class="form-label">Min Working Days</label>
+                            <label class="form-label">Min Days</label>
                             <input type="number" name="processing_min_days" class="form-control" value="3" min="1">
                         </div>
                         <div class="col-md-1">
-                            <label class="form-label">Max Working Days</label>
+                            <label class="form-label">Max Days</label>
                             <input type="number" name="processing_max_days" class="form-control" value="5" min="1">
                         </div>
                     </div>
@@ -222,19 +188,19 @@ $current_page = 'documents';
                     <div class="row g-3 mb-3">
                         <div class="col-md-4">
                             <label class="form-label">Short Description</label>
-                            <textarea name="description" class="form-control" rows="2"
+                            <textarea name="description" class="form-control" rows="3"
                                 placeholder="Short description for catalog..."></textarea>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Submission Requirements</label>
-                            <textarea name="requirements" class="form-control" rows="2"
-                                placeholder="e.g. • ODRS Application Voucher&#10;• Proof of Payment (Official Receipt)&#10;• Valid ID"></textarea>
-                            <div class="field-hint">Use • bullet points, one item per line. Based on the PUP Citizen's Charter.</div>
+                            <textarea name="requirements" class="form-control" rows="5"
+                                placeholder="e.g. ODRS Application Voucher&#10;Proof of Payment (Official Receipt)&#10;Valid ID"></textarea>
+                            <div class="field-hint">Use bullet points, one item per line. Based on the PUP Citizen's Charter.</div>
                         </div>
                         <div class="col-md-2 d-flex flex-column justify-content-center">
                             <div class="form-check mt-3">
                                 <input class="form-check-input" type="checkbox" name="requires_clearance" value="1" id="addClearance">
-                                <label class="form-check-label" for="addClearance" style="font-size:12px; font-weight:600;">
+                                <label class="form-check-label" for="addClearance" style="font-size:0.75rem; font-weight:600;">
                                     ⚠ Requires General Clearance
                                 </label>
                                 <div class="field-hint">Check if this document requires a signed General Clearance before submission.</div>
@@ -248,7 +214,7 @@ $current_page = 'documents';
         </div>
 
         <div class="section-card">
-            <div class="section-header"><i class="fas fa-list me-2" style="color:var(--sa-color);"></i>Documents List (<?= count($documents) ?>)</div>
+            <div class="section-header"><i class="fas fa-list me-2" style="color:var(--pup-maroon);"></i>Documents List (<?= count($documents) ?>)</div>
             <div style="overflow-x:auto;">
                 <table class="data-table">
                     <thead>
@@ -276,24 +242,24 @@ $current_page = 'documents';
                                 ? (mb_strlen($doc['description']) > 45
                                     ? mb_substr($doc['description'], 0, 45) . '…'
                                     : $doc['description'])
-                                : '<span style="color:#ccc;">—</span>';
+                                : '<span style="color:var(--border);">—</span>';
                         ?>
                         <tr>
                             <td><?= $i + 1 ?></td>
                             <td style="font-weight:600;"><?= htmlspecialchars($doc['document_name']) ?></td>
                             <td><?= htmlspecialchars($doc['category']) ?></td>
-                            <td>₱ <?= number_format($doc['price'], 2) ?></td>
+                            <td>&#8369; <?= number_format($doc['price'], 2) ?></td>
                             <td><?= $proc_display ?></td>
                             <td style="text-align:center;">
                                 <?php if ($doc['requires_clearance'] ?? 0): ?>
                                     <span class="clearance-badge">⚠ Yes</span>
                                 <?php else: ?>
-                                    <span style="color:#ccc;">—</span>
+                                    <span style="color:var(--border);">—</span>
                                 <?php endif; ?>
                             </td>
                             <td>
                                 <span title="<?= htmlspecialchars($doc['description'] ?? '') ?>">
-                                    <?= $doc['description'] ? htmlspecialchars(mb_strlen($doc['description']) > 45 ? mb_substr($doc['description'],0,45).'…' : $doc['description']) : '<span style="color:#ccc;">—</span>' ?>
+                                    <?= $doc['description'] ? htmlspecialchars(mb_strlen($doc['description']) > 45 ? mb_substr($doc['description'],0,45).'…' : $doc['description']) : '<span style="color:var(--border);">—</span>' ?>
                                 </span>
                             </td>
                             <td>
@@ -302,7 +268,7 @@ $current_page = 'documents';
                                 </span>
                             </td>
                             <td style="text-align:center;">
-                                <div style="display:flex; gap:5px; justify-content:center;">
+                                <div style="display:flex; gap:0.3125rem; justify-content:center;">
                                     <button class="btn-sm-action btn-edit"
                                         onclick="openEdit(<?= htmlspecialchars(json_encode($doc), ENT_QUOTES) ?>)">
                                         <i class="fas fa-edit"></i> Edit
@@ -327,9 +293,7 @@ $current_page = 'documents';
         </div>
     </div>
 
-    <div class="footer-admin">
-        © <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus | PUP e-DocuServe Super Admin
-    </div>
+    <?php include '../includes/footer_admin.php'; ?>
 </div>
 
 <div class="modal fade" id="editModal" tabindex="-1">
@@ -342,10 +306,10 @@ $current_page = 'documents';
             <form method="POST">
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="edit">
-                <div class="modal-body" style="font-size:13px;">
+                <div class="modal-body" style="font-size:0.8125rem;">
                     <input type="hidden" name="doc_id" id="editDocId">
 
-                    <div class="public-facing-note" style="font-size:11px;">
+                    <div class="public-facing-note">
                         <i class="fas fa-globe me-1"></i>
                         <strong><i class="fas fa-globe me-1"></i> Public:</strong> Description, Requirements, and Clearance flag appear on the public landing page to all visitors.
                     </div>
@@ -365,21 +329,21 @@ $current_page = 'documents';
                         </div>
                     </div>
 
-                    <div class="row g-2 mb-3">
+                    <div class="row g-2 mb-3 align-items-start">
                         <div class="col-3">
-                            <label class="form-label">Price (₱)</label>
+                            <label class="form-label">Price (&#8369;)</label>
                             <input type="number" name="price" id="editDocPrice" class="form-control" step="0.01" min="0" required>
                         </div>
                         <div class="col-3">
-                            <label class="form-label">Base Working Days</label>
+                            <label class="form-label">Base Days</label>
                             <input type="number" name="processing_days" id="editDocDays" class="form-control" min="1" title="Legacy base processing days">
                         </div>
                         <div class="col-3">
-                            <label class="form-label">Min Working Days</label>
+                            <label class="form-label">Min Days</label>
                             <input type="number" name="processing_min_days" id="editDocMinDays" class="form-control" min="1">
                         </div>
                         <div class="col-3">
-                            <label class="form-label">Max Working Days</label>
+                            <label class="form-label">Max Days</label>
                             <input type="number" name="processing_max_days" id="editDocMaxDays" class="form-control" min="1">
                         </div>
                     </div>
@@ -387,26 +351,26 @@ $current_page = 'documents';
                     <div class="mb-3">
                         <label class="form-label">
                             Short Description
-                            <span style="font-weight:400; color:#e67e22; font-size:11px;"><i class="fas fa-globe me-1"></i> shown on landing page</span>
+                            <span class="public-facing-note-inline"><i class="fas fa-globe me-1"></i> shown on landing page</span>
                         </label>
-                        <textarea name="description" id="editDocDesc" class="form-control" rows="2"
+                        <textarea name="description" id="editDocDesc" class="form-control" rows="3"
                             placeholder="Brief description of this document…"></textarea>
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label">
                             Submission Requirements
-                            <span style="font-weight:400; color:#e67e22; font-size:11px;"><i class="fas fa-globe me-1"></i> shown on landing page</span>
+                            <span class="public-facing-note-inline"><i class="fas fa-globe me-1"></i> shown on landing page</span>
                         </label>
-                        <textarea name="requirements" id="editDocReqs" class="form-control" rows="4"
-                            placeholder="• ODRS Application Voucher&#10;• Proof of Payment (Official Receipt)&#10;• Valid ID"></textarea>
-                        <div class="field-hint">Use • bullet points, one item per line. Based on the PUP Citizen's Charter.</div>
+                        <textarea name="requirements" id="editDocReqs" class="form-control" rows="5"
+                            placeholder="ODRS Application Voucher&#10;Proof of Payment (Official Receipt)&#10;Valid ID"></textarea>
+                        <div class="field-hint">Use bullet points, one item per line. Based on the PUP Citizen's Charter.</div>
                     </div>
 
                     <div class="mb-2">
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="requires_clearance" value="1" id="editClearance">
-                            <label class="form-check-label" for="editClearance" style="font-size:12px; font-weight:600;">
+                            <label class="form-check-label" for="editClearance" style="font-size:0.75rem; font-weight:600;">
                                 ⚠ Requires General Clearance
                             </label>
                             <div class="field-hint">Check if this document requires a signed General Clearance before submission.</div>
@@ -415,7 +379,7 @@ $current_page = 'documents';
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-sm" style="background:var(--sa-color); color:white;">
+                    <button type="submit" class="btn btn-sm btn-pup">
                         <i class="fas fa-save me-1"></i> Save Changes
                     </button>
                 </div>

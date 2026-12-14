@@ -47,10 +47,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
         .pwd-wrap { position: relative; }
-        .pwd-wrap .toggle-pass { position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); cursor: pointer; color: #6B625D; }
-        .pwd-checklist { list-style: none; padding: 0; margin: 0.5rem 0 0; font-size: 0.8rem; }
-        .pwd-req.valid { color: #16A34A; font-weight: 600; }
-        .pwd-req.invalid { color: #6B625D; }
+        .pwd-wrap .toggle-pass { position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); cursor: pointer; color: var(--text-muted); }
+        .pwd-req.valid { color: var(--status-success); font-weight: 600; }
+        .pwd-req.invalid { color: var(--text-muted); }
     </style>
 </head>
 <body class="app-shell">

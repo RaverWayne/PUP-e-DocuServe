@@ -123,13 +123,14 @@ if (empty($token)) {
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
         :root { --pup-red: #6D1A1A; }
         body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 14px; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
         .card-box { background: white; border-radius: 8px; padding: 40px 36px; max-width: 480px; width: 100%; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
         .card-box h5 { font-size: 17px; font-weight: 700; color: var(--pup-red); margin: 16px 0 10px; }
         .card-box p { color: #555; font-size: 13px; line-height: 1.6; }
-        .icon-wrap { font-size: 42px; color: #e74c3c; }
+        .icon-wrap { font-size: 42px; color: var(--status-danger); }
         .btn-back { display: inline-block; margin-top: 20px; background: var(--pup-red); color: white; padding: 10px 28px; border-radius: 5px; text-decoration: none; font-size: 13px; font-weight: 600; }
         .btn-back:hover { background: #5a1515; color: white; }
     </style>
@@ -141,5 +142,6 @@ if (empty($token)) {
         <p><?= htmlspecialchars($pageError) ?></p>
         <a href="register.php" class="btn-back"><i class="fas fa-redo me-2"></i>Register Again</a>
     </div>
+<div class="footer-pup">&copy; <?= date('Y') ?> Polytechnic University of the Philippines &ndash; Biñan Campus</div>
 </body>
 </html>

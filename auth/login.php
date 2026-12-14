@@ -106,9 +106,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $error = "The system is currently undergoing scheduled maintenance. Student access is temporarily unavailable.";
                 } elseif ($user['verification_status'] === 'Rejected') {
                     $error = "Your account registration has been rejected. Please contact the Registrar's Office for assistance.";
+                } elseif ($user['verification_status'] === 'Deactivated') {
+                    $error = "Your account has been deactivated. Please contact the Registrar's Office for assistance.";
                 } elseif ($user['verification_status'] === 'Pending Verification') {
                     $error = "Your account is pending approval by the Registrar's Office. Please wait for the approval email before attempting to log in.";
-                } elseif (($user['status'] ?? 'Active') !== 'Active' || $user['verification_status'] !== 'Active') {
+                } elseif ($user['verification_status'] !== 'Active') {
                     $error = "Your account is not active. Please contact the Registrar's Office.";
                 } else {
                     $pdo->prepare("DELETE FROM login_attempts WHERE ip_address = ? OR email = ?")->execute([$ip, $email]);
@@ -172,52 +174,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root {
-            --pup-red: #6D1A1A;
-            --pup-gold: #FFD700;
-        }
-
-        body {
-            background-color: #f0f0f0;
-            font-family: 'Segoe UI', sans-serif;
-            font-size: 13px;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .navbar-pup {
-            background-color: var(--pup-red);
-            padding: 10px 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
-        }
-
-        .navbar-pup .brand {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            text-decoration: none;
-        }
-
-        .navbar-pup .brand img { height: 40px; }
-
-        .navbar-pup .brand-text {
-            color: white;
-            font-size: 14px;
-            font-weight: 600;
-            line-height: 1.3;
-        }
-
-        .navbar-pup .brand-text span {
-            display: block;
-            font-size: 11px;
-            font-weight: 400;
-            opacity: 0.85;
-        }
+        :root { --pup-red: #6D1A1A; }
 
         .btn-nav-register {
             background: transparent;
@@ -229,19 +188,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             text-decoration: none;
             transition: all 0.2s;
         }
-
-        .btn-nav-register:hover {
-            background: white;
-            color: var(--pup-red);
-        }
-
-        .login-wrapper {
-            flex: 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 40px 16px;
-        }
+        .btn-nav-register:hover { background: white; color: var(--pup-red); }
 
         .login-card {
             background: white;
@@ -252,7 +199,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             overflow: hidden;
             box-shadow: 0 4px 16px rgba(0,0,0,0.08);
         }
-
         .login-card-header {
             background: var(--pup-red);
             color: white;
@@ -261,148 +207,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             align-items: center;
             gap: 10px;
         }
+        .login-card-header img { height: 36px; width: 36px; object-fit: contain; }
+        .login-card-header .header-text { font-size: 16px; font-weight: 700; }
+        .login-card-header .header-sub { font-size: 11px; opacity: 0.85; }
+        .login-card-body { padding: 28px 24px; }
+        .login-title { font-size: 18px; font-weight: 700; color: var(--pup-red); margin-bottom: 20px; }
 
-        .login-card-header img {
-            height: 36px;
-            width: 36px;
-            object-fit: contain;
-        }
+        .forgot-link { font-size: 12px; color: #888; text-decoration: none; display: block; text-align: right; margin-top: 4px; }
+        .forgot-link:hover { color: var(--pup-red); text-decoration: underline; }
 
-        .login-card-header .header-text {
-            font-size: 16px;
-            font-weight: 700;
-        }
-
-        .login-card-header .header-sub {
-            font-size: 11px;
-            opacity: 0.85;
-        }
-
-        .login-card-body {
-            padding: 28px 24px;
-        }
-
-        .login-title {
-            font-size: 18px;
-            font-weight: 700;
-            color: var(--pup-red);
-            margin-bottom: 20px;
-        }
-
-        .form-label {
-            font-size: 12px;
-            font-weight: 600;
-            color: #555;
-            margin-bottom: 4px;
-        }
-
-        .form-control {
-            font-size: 13px;
-            border-radius: 4px;
-            border: 1px solid #ccc;
-            padding: 8px 10px;
-        }
-
-        .form-control:focus {
-            border-color: var(--pup-red);
-            box-shadow: 0 0 0 2px rgba(139,0,0,0.1);
-        }
-
-        .forgot-link {
-            font-size: 12px;
-            color: #888;
-            text-decoration: none;
-            display: block;
-            text-align: right;
-            margin-top: 4px;
-        }
-
-        .forgot-link:hover {
-            color: var(--pup-red);
-            text-decoration: underline;
-        }
-
-        .terms-text {
-            font-size: 11px;
-            color: #888;
-            margin: 14px 0;
-            line-height: 1.5;
-        }
-
-        .terms-text a {
-            color: var(--pup-red);
-            text-decoration: none;
-        }
-
+        .terms-text { font-size: 11px; color: #888; margin: 14px 0; line-height: 1.5; }
+        .terms-text a { color: var(--pup-red); text-decoration: none; }
         .terms-text a:hover { text-decoration: underline; }
 
-        .login-actions {
-            display: flex;
-            gap: 10px;
-            justify-content: flex-end;
-        }
+        .login-actions { display: flex; gap: 10px; justify-content: flex-end; }
 
         .btn-register {
-            background: transparent;
-            color: var(--pup-red);
-            border: 1px solid var(--pup-red);
-            padding: 8px 20px;
-            border-radius: 4px;
-            font-size: 13px;
-            font-weight: 600;
-            text-decoration: none;
-            transition: all 0.2s;
+            background: transparent; color: var(--pup-red);
+            border: 1px solid var(--pup-red); padding: 8px 20px;
+            border-radius: 4px; font-size: 13px; font-weight: 600;
+            text-decoration: none; transition: all 0.2s;
         }
-
-        .btn-register:hover {
-            background: var(--pup-red);
-            color: white;
-        }
+        .btn-register:hover { background: var(--pup-red); color: white; }
 
         .btn-login {
-            background: var(--pup-red);
-            color: white;
-            border: none;
-            padding: 8px 24px;
-            border-radius: 4px;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background 0.2s;
+            background: var(--pup-red); color: white; border: none;
+            padding: 8px 24px; border-radius: 4px; font-size: 13px;
+            font-weight: 600; cursor: pointer; transition: background 0.2s;
         }
-
         .btn-login:hover { background: #8B2020; }
-
-        .password-wrapper {
-            position: relative;
-        }
-
-        .password-wrapper .toggle-pass {
-            position: absolute;
-            right: 10px;
-            top: 50%;
-            transform: translateY(-50%);
-            cursor: pointer;
-            color: #aaa;
-            font-size: 13px;
-        }
-
-        .password-wrapper .toggle-pass:hover { color: var(--pup-red); }
-
-        .footer-pup {
-            background: #f8f8f8;
-            border-top: 1px solid #ddd;
-            padding: 12px 20px;
-            text-align: center;
-            font-size: 12px;
-            color: #666;
-        }
-
-        .footer-pup a { color: var(--pup-red); text-decoration: none; }
-        .footer-pup a:hover { text-decoration: underline; }
     </style>
 </head>
-<body>
+<body class="app-shell">
 
 <nav class="navbar-pup">
     <a href="../index.php" class="brand">

@@ -152,35 +152,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($errors)) {
     <link rel="icon" type="image/png" href="../assets/images/pup-logo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --pup-gold: #FFD700; }
+        :root { --pup-red: #6D1A1A; }
 
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
-
-        .navbar-pup { background: var(--pup-red); padding: 8px 20px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 999; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
-        .navbar-pup .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-        .navbar-pup .brand img { height: 38px; width: 38px; object-fit: contain; }
-        .navbar-pup .brand-text { color: white; font-size: 13px; font-weight: 600; line-height: 1.3; }
-        .navbar-pup .brand-text span { display: block; font-size: 11px; font-weight: 400; opacity: 0.8; }
-        .navbar-user { display: flex; align-items: center; gap: 10px; font-size: 13px; color: white; position: relative; }
-        .navbar-user .user-name { font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; }
-        .dropdown-menu-custom { position: absolute; top: 110%; right: 0; background: white; border: 1px solid #ddd; border-radius: 6px; min-width: 160px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); z-index: 999; }
-        .dropdown-menu-custom a { display: block; padding: 9px 16px; font-size: 13px; color: #333; text-decoration: none; }
-        .dropdown-menu-custom a:hover { background: #f5f5f5; }
-        .dropdown-menu-custom a.text-danger { color: #dc3545; }
-        .dropdown-menu-custom .divider { border-top: 1px solid #eee; margin: 4px 0; }
-
-        .tabs-bar { background: white; border-bottom: 1px solid #ddd; padding: 0 20px; }
-        .tabs-bar .nav-tabs { border: none; }
-        .tabs-bar .nav-link { color: #666; font-size: 13px; padding: 10px 16px; border: none; border-bottom: 3px solid transparent; border-radius: 0; }
-        .tabs-bar .nav-link:hover { color: var(--pup-red); background: none; }
-        .tabs-bar .nav-link.active { color: var(--pup-red); border-bottom-color: var(--pup-red); font-weight: 600; background: none; }
-        .tabs-bar .nav-link i { margin-right: 5px; }
+        body { font-size: 13px; margin: 0; }
 
         .content-wrapper { max-width: 900px; margin: 24px auto; padding: 0 16px; }
 
-        .section-card { background: white; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 20px; overflow: hidden; }
-        .section-header { background: #f5f5f5; padding: 11px 16px; font-weight: 700; font-size: 13px; color: #444; border-bottom: 1px solid #ddd; }
+        .section-header { background: #FBF9F6; padding: 11px 16px; font-weight: 700; font-size: 13px; color: #444; border-bottom: 1px solid #ddd; }
         .section-body { padding: 20px; }
 
         .form-label { font-size: 12px; font-weight: 600; color: #555; margin-bottom: 3px; }
@@ -202,7 +182,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($errors)) {
         .divider-label { font-size: 11px; font-weight: 700; color: #888; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 14px; padding-bottom: 6px; border-bottom: 1px solid #eee; }
     </style>
 </head>
-<body>
+<body class="app-shell">
 
 <nav class="navbar-pup">
     <a href="index.php" class="brand">
@@ -438,10 +418,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($errors)) {
     </form>
 </div>
 
-<div style="background:#f8f8f8; border-top:1px solid #ddd; padding:12px 20px; text-align:center; font-size:12px; color:#666;">
+<div class="footer-pup">
     © <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus |
-    <a href="https://www.pup.edu.ph/terms/" target="_blank" rel="noopener noreferrer" style="color:var(--pup-red); text-decoration:none;">Terms of Use</a> |
-    <a href="https://www.pup.edu.ph/privacy/" target="_blank" rel="noopener noreferrer" style="color:var(--pup-red); text-decoration:none;">Privacy Statement</a>
+    <a href="https://www.pup.edu.ph/terms/" target="_blank" rel="noopener noreferrer">Terms of Use</a> |
+    <a href="https://www.pup.edu.ph/privacy/" target="_blank" rel="noopener noreferrer">Privacy Statement</a>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>

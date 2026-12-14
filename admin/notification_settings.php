@@ -44,8 +44,6 @@ $current_page = 'notifications';
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
         :root { --pup-red: #6D1A1A; }
-        /* Page-specific: constrain content width on this settings page */
-        .page-content { max-width: 48.75rem; }
     </style>
 </head>
 <body class="app-shell">
@@ -55,7 +53,7 @@ $current_page = 'notifications';
         <div class="topbar-title"><i class="fas fa-bell me-2" style="color:var(--pup-maroon);"></i>Notification Settings</div>
         <?php $account_href = 'account_settings.php'; include __DIR__ . '/../includes/admin_topbar.php'; ?>
     </div>
-    <div class="page-content">
+    <div class="page-content page-content-narrow">
         <?php if ($success): ?><div class="alert alert-success py-2 mb-3" style="font-size:13px;"><i class="fas fa-check-circle me-1"></i> <?= htmlspecialchars($success) ?></div><?php endif; ?>
         <?php if ($error): ?><div class="alert alert-danger py-2 mb-3" style="font-size:13px;"><i class="fas fa-exclamation-circle me-1"></i> <?= htmlspecialchars($error) ?></div><?php endif; ?>
 
@@ -86,7 +84,7 @@ $current_page = 'notifications';
             </div>
         </form>
     </div>
-    <div class="footer-admin">© <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus | PUP e-DocuServe Admin</div>
+    <?php include '../includes/footer_admin.php'; ?>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>

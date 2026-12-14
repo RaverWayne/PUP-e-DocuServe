@@ -58,56 +58,24 @@ $current_page  = 'announcements';
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/theme.css">
     <style>
-        :root { --pup-red: #6D1A1A; --sa-color: #6D1A1A; }
-        body { background: #f0f0f0; font-family: 'Segoe UI', sans-serif; font-size: 13px; margin: 0; }
-        .sidebar { position: fixed; top: 0; left: 0; width: 230px; height: 100vh; background: #0d0d0d; color: white; display: flex; flex-direction: column; z-index: 100; overflow-y: auto; }
-        .sidebar-brand { padding: 16px 16px 12px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 10px; }
-        .sidebar-brand img { height: 36px; }
-        .sidebar-brand-text { font-size: 12px; font-weight: 700; line-height: 1.3; color: white; }
-        .sidebar-brand-text span { display: block; font-size: 10px; font-weight: 400; opacity: 0.7; }
-        .sidebar-role { padding: 10px 16px; background: var(--sa-color); font-size: 11px; font-weight: 600; text-transform: uppercase; }
-        .sidebar-nav { flex: 1; padding: 10px 0; }
-        .sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 9px 16px; color: #bbb; text-decoration: none; font-size: 12px; transition: all 0.2s; }
-        .sidebar-nav a:hover { background: #1a1a1a; color: white; }
-        .sidebar-nav a.active { background: var(--sa-color); color: white; }
-        .sidebar-nav a i { width: 16px; text-align: center; font-size: 12px; }
-        .sidebar-nav .nav-section { padding: 10px 16px 4px; font-size: 10px; color: #555; text-transform: uppercase; letter-spacing: 1px; }
-        .sidebar-footer { padding: 12px 16px; border-top: 1px solid #222; font-size: 12px; color: #777; }
-        .sidebar-footer a { color: #f66; text-decoration: none; }
-        .main-content { margin-left: 230px; min-height: 100vh; display: flex; flex-direction: column; }
-        .topbar { background: white; border-bottom: 1px solid #ddd; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 99; }
-        .topbar-title { font-size: 15px; font-weight: 700; color: #333; }
-        .topbar-user { font-size: 12px; color: #666; }
-        .topbar-user strong { color: var(--sa-color); }
-        .page-content { padding: 24px; flex: 1; }
-        .section-card { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px; }
-        .section-header { background: #f5f5f5; padding: 12px 18px; font-weight: 700; font-size: 13px; color: #333; border-bottom: 1px solid #eee; }
-        .section-body { padding: 20px; }
-        .form-label { font-size: 12px; font-weight: 600; color: #555; margin-bottom: 3px; }
-        .form-control { font-size: 13px; border: 1px solid #ccc; border-radius: 4px; padding: 7px 10px; }
-        .form-control:focus { border-color: var(--sa-color); box-shadow: 0 0 0 2px rgba(26,35,126,0.1); }
-        .btn-post { background: var(--sa-color); color: white; border: none; padding: 8px 24px; border-radius: 4px; font-size: 13px; font-weight: 600; cursor: pointer; }
-        .btn-post:hover { background: #531313; }
-        .ann-card { background: white; border: 1px solid #ddd; border-radius: 8px; padding: 16px 20px; margin-bottom: 14px; border-left: 4px solid var(--sa-color); }
-        .ann-card.inactive { border-left-color: #ccc; opacity: 0.7; }
-        .ann-title { font-size: 14px; font-weight: 700; color: #333; margin-bottom: 6px; }
-        .ann-content { color: #555; font-size: 13px; line-height: 1.6; margin-bottom: 10px; }
-        .ann-meta { font-size: 11px; color: #aaa; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-        .btn-sm-action { padding: 4px 10px; border-radius: 4px; font-size: 11px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
-        .btn-disable { background: #e74c3c; color: white; }
-        .btn-enable { background: #27ae60; color: white; }
-        .btn-delete { background: #777; color: white; }
-        .btn-delete:hover { background: #555; }
-        .footer-admin { background: white; border-top: 1px solid #eee; padding: 12px 24px; text-align: center; font-size: 12px; color: #aaa; }
+        .btn-disable { background: var(--status-danger); color: #fff; }
+        .btn-enable  { background: var(--status-success); color: #fff; }
+        .btn-delete  { background: var(--text-muted); color: #fff; }
+        .btn-delete:hover { background: var(--text); color: #fff; }
+        .ann-card { background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 1rem 1.25rem; margin-bottom: 0.875rem; border-left: 0.25rem solid var(--pup-maroon); }
+        .ann-card.inactive { border-left-color: var(--border); opacity: 0.7; }
+        .ann-title { font-size: 0.875rem; font-weight: 700; color: var(--text); margin-bottom: 0.375rem; }
+        .ann-content { color: var(--text-muted); font-size: 0.8125rem; line-height: 1.6; margin-bottom: 0.625rem; }
+        .ann-meta { font-size: 0.6875rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
     </style>
 </head>
-<body>
+<body class="app-shell">
 
 <?php include 'sidebar.php'; ?>
 
 <div class="main-content">
     <div class="topbar">
-        <div class="topbar-title"><i class="fas fa-bullhorn me-2" style="color:var(--sa-color);"></i>Announcements</div>
+        <div class="topbar-title"><i class="fas fa-bullhorn me-2" style="color:var(--pup-maroon);"></i>Announcements</div>
         <?php $account_href = 'account_settings.php'; include __DIR__ . '/../includes/admin_topbar.php'; ?>
     </div>
 
@@ -127,17 +95,17 @@ $current_page  = 'announcements';
                     <?= csrf_field() ?>
                     <input type="hidden" name="action" value="add">
                     <div class="mb-3">
-                        <label class="form-label">Title <span style="color:var(--pup-red);">*</span></label>
+                        <label class="form-label">Title <span style="color:var(--pup-maroon);">*</span></label>
                         <input type="text" name="title" class="form-control" placeholder="Announcement title" required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Content <span style="color:var(--pup-red);">*</span></label>
+                        <label class="form-label">Content <span style="color:var(--pup-maroon);">*</span></label>
                         <textarea name="content" class="form-control" rows="4" placeholder="Write the announcement content here..." required></textarea>
                     </div>
                     <div style="font-size:11px; color:#888; margin-bottom:12px;">
                         <i class="fas fa-info-circle me-1"></i> Active announcements will be visible to students on their dashboard.
                     </div>
-                    <button type="submit" class="btn-post"><i class="fas fa-bullhorn me-2"></i>Post Announcement</button>
+                    <button type="submit" class="btn-add"><i class="fas fa-bullhorn me-2"></i>Post Announcement</button>
                 </form>
             </div>
         </div>
@@ -177,7 +145,7 @@ $current_page  = 'announcements';
                                     <?= $ann['is_active'] ? 'Hide' : 'Show' ?>
                                 </button>
                             </form>
-                            <form method="POST" style="display:inline;" onsubmit="return confirm('Delete this announcement?')">
+                            <form method="POST" style="display:inline;" data-confirm="Delete this announcement?">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="action" value="delete">
                                 <input type="hidden" name="ann_id" value="<?= $ann['id'] ?>">
@@ -195,9 +163,7 @@ $current_page  = 'announcements';
 
     </div>
 
-    <div class="footer-admin">
-        © <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus | PUP e-DocuServe Super Admin
-    </div>
+    <?php include '../includes/footer_admin.php'; ?>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>

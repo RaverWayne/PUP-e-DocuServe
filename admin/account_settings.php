@@ -233,9 +233,7 @@ if ($post_overflow) {
         </div>
     </div>
 
-    <div class="footer-admin">
-        © <?= date('Y') ?> Polytechnic University of the Philippines – Biñan Campus | PUP e-DocuServe Admin
-    </div>
+    <?php include '../includes/footer_admin.php'; ?>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
@@ -294,10 +292,10 @@ document.getElementById('photoInput')?.addEventListener('change', function () {
     const f = this.files[0];
     if (!f) return;
     if (f.size > 5 * 1024 * 1024) {
-        alert('The file is too large. Maximum allowed size is 5MB.');
+        UI.alert({ title: 'Notice', message: 'The file is too large. Maximum allowed size is 5MB.', type: 'warning' });
         this.value = '';
     } else if (!/\.(jpe?g|png)$/i.test(f.name)) {
-        alert('Only JPG and PNG files are allowed.');
+        UI.alert({ title: 'Notice', message: 'Only JPG and PNG files are allowed.', type: 'warning' });
         this.value = '';
     }
 });
