@@ -53,14 +53,14 @@ if (empty($token)) {
                         mobile_number, course,
                         year_admitted, date_of_graduation, admitted_as, program_status,
                         high_school, hs_year_grad, elementary, elem_year_grad,
-                        status, verification_status
+                        verification_status
                     ) VALUES (
                         ?, ?, ?, ?, ?,
                         ?, ?, ?, ?,
                         ?, ?,
                         ?, ?, ?, ?,
                         ?, ?, ?, ?,
-                        'Active', 'Pending Verification'
+                        'Pending Verification'
                     )
                 ")->execute([
                     $formData['student_number'],

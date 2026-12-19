@@ -147,10 +147,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <div class="wrapper">
     <div class="card-box">
         <div class="card-header-pup">
-            <img src="../assets/images/pup-logo.png" alt="PUP" onerror="this.style.display='none'">
             <div>
-                <div class="header-text">PUP e-DocuServe</div>
-                <div class="header-sub">Biñan Campus — Online Document Request</div>
+                <div class="header-text" style="font-size:16px;font-weight:700;">PUP e-DocuServe</div>
+                <div class="header-sub" style="font-size:11px;opacity:0.85;">Biñan Campus — Online Document Request</div>
             </div>
         </div>
 
