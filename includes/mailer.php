@@ -66,6 +66,29 @@ function sendMail(PDO $pdo, string $toEmail, string $toName, string $subject, st
     return false;
 }
 
+// Helper: derive base URL (uses APP_URL if set; works on both WAMP /edocuserve and Railway root)
+function appBaseUrl(): string
+{
+    $appUrl = getenv('APP_URL') ?: ($_ENV['APP_URL'] ?? '');
+    if (!empty($appUrl)) {
+        return rtrim($appUrl, '/');
+    }
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $scheme = $isHttps ? 'https' : 'http';
+    $host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    $script = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
+    $base   = '';
+    foreach (['/admin/', '/superadmin/', '/cashier/', '/student/', '/auth/', '/includes/'] as $seg) {
+        $pos = strpos($script, $seg);
+        if ($pos !== false) {
+            $base = substr($script, 0, $pos);
+            break;
+        }
+    }
+    return $scheme . '://' . $host . rtrim($base, '/');
+}
+
 // Email template wrapper
 function emailWrap(string $title, string $bodyContent): string
 {
@@ -123,7 +146,7 @@ function emailAccountApproved(string $firstName): string
         You can now log in and submit document requests.
       </p>
       <div style="text-align:center;margin:28px 0;">
-        <a href="' . ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/edocuserve/auth/login.php"
+        <a href="' . htmlspecialchars(appBaseUrl() . '/auth/login.php') . '"
            style="background:#6D1A1A;color:#ffffff;text-decoration:none;padding:12px 32px;border-radius:5px;font-weight:600;font-size:14px;display:inline-block;">
           Log In Now
         </a>
@@ -241,7 +264,7 @@ function emailRequestStatusUpdate(
         <strong>&#x2714; Your request is complete!</strong><br>
         We\'d love to hear about your experience. Please take a moment to share your feedback — it helps us improve the service for everyone.
         <div style="text-align:center;margin-top:14px;">
-          <a href="' . ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/edocuserve/auth/login.php?redirect=student%2Frequests.php"
+          <a href="' . htmlspecialchars(appBaseUrl() . '/auth/login.php?redirect=student%2Frequests.php') . '"
              style="background:#6D1A1A;color:#ffffff;text-decoration:none;padding:10px 28px;border-radius:5px;font-weight:600;font-size:13px;display:inline-block;">
             Give Feedback
           </a>
@@ -281,7 +304,7 @@ function emailAdminNewRequest(array $request, array $student): string
             <td style="padding:6px 0;color:#333;">' . date('m/d/Y h:i A', strtotime($request['date_filed'] ?? 'now')) . '</td></tr>
       </table>
       <div style="text-align:center;margin:28px 0;">
-        <a href="' . ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/edocuserve/auth/login.php" style="background:#6D1A1A;color:#ffffff;text-decoration:none;padding:12px 32px;border-radius:5px;font-weight:600;font-size:14px;display:inline-block;">Log In to Admin Panel</a>
+        <a href="' . htmlspecialchars(appBaseUrl() . '/auth/login.php') . '" style="background:#6D1A1A;color:#ffffff;text-decoration:none;padding:12px 32px;border-radius:5px;font-weight:600;font-size:14px;display:inline-block;">Log In to Admin Panel</a>
       </div>';
     return emailWrap('New Request — ' . ($request['control_number'] ?? ''), $body);
 }
@@ -441,7 +464,7 @@ function emailPaymentReuploadNeeded(string $firstName, string $controlNumber, st
         <strong>Reason:</strong> ' . nl2br(htmlspecialchars($reason)) . '
       </div>
       <div style="text-align:center;margin:24px 0;">
-        <a href="' . ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/edocuserve/auth/login.php?redirect=student%2Frequests.php"
+        <a href="' . htmlspecialchars(appBaseUrl() . '/auth/login.php?redirect=student%2Frequests.php') . '"
            style="background:#6D1A1A;color:#ffffff;text-decoration:none;padding:12px 32px;border-radius:5px;font-weight:600;font-size:14px;display:inline-block;">
           Upload a New Proof
         </a>
