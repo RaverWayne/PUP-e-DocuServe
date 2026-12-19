@@ -632,6 +632,25 @@ $globalErrors = $errors['_global'] ?? [];
                     <div class="section-body">
 
                         <div class="mb-3">
+                            <label for="profile_photo" class="form-label">Profile Photo <span class="req">*</span></label>
+                            <div class="d-flex align-items-center gap-3 p-3 border rounded" style="background:#faf8f5; border-color:#e7e2dc !important;">
+                                <div id="photoPreviewWrap" style="width:84px; height:84px; border-radius:8px; border:1px solid #ddd; background:#fff; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0;">
+                                    <i class="fas fa-user-circle" style="font-size:44px; color:#ccc;"></i>
+                                </div>
+                                <div class="flex-grow-1" style="min-width:0;">
+                                    <input type="file" id="profile_photo" name="profile_photo" class="form-control form-control-sm"
+                                        accept=".jpg,.jpeg,.png,image/jpeg,image/png" required
+                                        <?php if (!empty($errors['profile_photo'])): ?> aria-invalid="true" aria-describedby="err-profile_photo"<?php endif; ?>>
+                                    <div id="photoFileMeta" class="field-hint mt-1">JPG or PNG only, max 7MB. Clear 1x1 or 2x2 ID photo recommended.</div>
+                                    <div id="photoClientError" class="field-error" role="alert" aria-live="polite"></div>
+                                </div>
+                            </div>
+                            <?php if (!empty($errors['profile_photo'])): ?>
+                            <div class="field-error visible" id="err-profile_photo" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['profile_photo']) ?></div>
+                            <?php endif; ?>
+                        </div>
+
+                        <div class="mb-3">
                             <label class="form-label">Last Name (while in PUP) <span class="req">*</span></label>
                             <input type="text" id="last_name" name="last_name" class="form-control" placeholder="Last Name"
                                 <?php if (!empty($errors['last_name'])): ?> aria-invalid="true" aria-describedby="err-last_name"<?php endif; ?>
@@ -696,7 +715,7 @@ $globalErrors = $errors['_global'] ?? [];
                             <?php endif; ?>
                         </div>
 
-                        <div class="mb-3">
+                        <div class="mb-0">
                             <label class="form-label">Permanent Address <span class="req">*</span></label>
                             <textarea name="address" id="address" class="form-control" rows="3"
                                 placeholder="No. | Street | Barangay | City/Town | Zip Code"
@@ -705,25 +724,6 @@ $globalErrors = $errors['_global'] ?? [];
                             <div class="field-error visible" id="err-address" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['address']) ?></div>
                             <?php endif; ?>
                             <div class="field-hint">No. | Street | Barangay | City/Town | Zip Code</div>
-                        </div>
-
-                        <div class="mb-0">
-                            <label for="profile_photo" class="form-label">Profile Photo <span class="req">*</span></label>
-                            <div class="d-flex align-items-center gap-3 p-3 border rounded" style="background:#faf8f5; border-color:#e7e2dc !important;">
-                                <div id="photoPreviewWrap" style="width:84px; height:84px; border-radius:8px; border:1px solid #ddd; background:#fff; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0;">
-                                    <i class="fas fa-user-circle" style="font-size:44px; color:#ccc;"></i>
-                                </div>
-                                <div class="flex-grow-1" style="min-width:0;">
-                                    <input type="file" id="profile_photo" name="profile_photo" class="form-control form-control-sm"
-                                        accept=".jpg,.jpeg,.png,image/jpeg,image/png" required
-                                        <?php if (!empty($errors['profile_photo'])): ?> aria-invalid="true" aria-describedby="err-profile_photo"<?php endif; ?>>
-                                    <div id="photoFileMeta" class="field-hint mt-1">JPG or PNG only, max 7MB. Clear 1x1 or 2x2 ID photo recommended.</div>
-                                    <div id="photoClientError" class="field-error" role="alert" aria-live="polite"></div>
-                                </div>
-                            </div>
-                            <?php if (!empty($errors['profile_photo'])): ?>
-                            <div class="field-error visible" id="err-profile_photo" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['profile_photo']) ?></div>
-                            <?php endif; ?>
                         </div>
 
                     </div>
