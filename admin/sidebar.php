@@ -2,6 +2,14 @@
 // Usage: include 'sidebar.php'; (pass $current_page before including)
 $current_page = $current_page ?? '';
 require_once dirname(__DIR__).'/config/version.php';
+$pendingRecoveryCount = 0;
+if (isset($pdo)) {
+    try {
+        $pendingRecoveryCount = (int)$pdo->query("SELECT COUNT(*) FROM account_recovery_requests WHERE status = 'Pending'")->fetchColumn();
+    } catch (Throwable $e) {
+        $pendingRecoveryCount = 0;
+    }
+}
 ?>
 <style>
 /* ── Mobile sidebar overlay ── */
@@ -62,6 +70,7 @@ require_once dirname(__DIR__).'/config/version.php';
 
         <div class="nav-section">Users</div>
         <a href="students.php" class="<?= $current_page==='students'?'active':'' ?>"><i class="fas fa-users"></i> Students</a>
+        <a href="account_recovery.php" class="<?= $current_page==='account_recovery'?'active':'' ?>"><i class="fas fa-user-lock"></i> Account Recovery<?php if ($pendingRecoveryCount > 0): ?> <span class="badge bg-warning text-dark ms-auto"><?= $pendingRecoveryCount ?></span><?php endif; ?></a>
 
         <div class="nav-section">Reports</div>
         <a href="feedback.php" class="<?= $current_page==='feedback'?'active':'' ?>"><i class="fas fa-star"></i> Feedback</a>

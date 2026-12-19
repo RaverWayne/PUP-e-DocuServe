@@ -319,6 +319,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
 
                 <a href="forgot_password.php" class="forgot-link">I forgot my username/password</a>
+                <a href="account_recovery.php" class="forgot-link">Can't access your account?</a>
 
                 <div class="terms-text">
                     By using this service, you understood and agree to the PUP Online Services

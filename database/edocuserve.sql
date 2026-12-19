@@ -1007,6 +1007,32 @@ ALTER TABLE `request_history`
 ALTER TABLE `request_items`
   ADD CONSTRAINT `fk_items_document` FOREIGN KEY (`document_id`) REFERENCES `documents` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_items_request` FOREIGN KEY (`request_id`) REFERENCES `requests` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `account_recovery_requests`
+--
+
+CREATE TABLE IF NOT EXISTS `account_recovery_requests` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `last_name` varchar(100) NOT NULL,
+  `first_name` varchar(100) NOT NULL,
+  `student_number` varchar(20) DEFAULT NULL,
+  `date_of_birth` date NOT NULL,
+  `course` varchar(150) DEFAULT NULL,
+  `year_admitted` year DEFAULT NULL,
+  `contact_email` varchar(150) NOT NULL,
+  `concern` text,
+  `ip_address` varchar(45) DEFAULT NULL,
+  `status` enum('Pending','Resolved','Rejected') DEFAULT 'Pending',
+  `resolved_by` varchar(200) DEFAULT NULL,
+  `resolved_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_recovery_status` (`status`),
+  KEY `idx_recovery_ip_time` (`ip_address`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

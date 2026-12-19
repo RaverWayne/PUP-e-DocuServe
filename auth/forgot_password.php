@@ -119,6 +119,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </form>
             <?php endif; ?>
 
+            <div style="font-size:12px; color:#666; margin-top:14px; text-align:center;">
+                If you forgot your registered email, use the <a href="account_recovery.php" style="color:var(--pup-red); font-weight:600; text-decoration:none;">Account Recovery form</a>.
+            </div>
+
             <a href="login.php" class="back-link">
                 <i class="fas fa-arrow-left me-1"></i>Back to Login
             </a>

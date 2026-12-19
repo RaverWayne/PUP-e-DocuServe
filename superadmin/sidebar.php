@@ -2,6 +2,14 @@
 // Usage: include 'sidebar.php'; (pass $current_page before including)
 $current_page = $current_page ?? '';
 require_once dirname(__DIR__).'/config/version.php';
+$pendingRecoveryCount = 0;
+if (isset($pdo)) {
+    try {
+        $pendingRecoveryCount = (int)$pdo->query("SELECT COUNT(*) FROM account_recovery_requests WHERE status = 'Pending'")->fetchColumn();
+    } catch (Throwable $e) {
+        $pendingRecoveryCount = 0;
+    }
+}
 ?>
 <style>
 /* Mobile sidebar overlay */
@@ -49,6 +57,7 @@ require_once dirname(__DIR__).'/config/version.php';
         <a href="manage_requests.php" class="<?= $current_page==='requests'?'active':'' ?>"><i class="fas fa-file-alt"></i> Manage Requests</a>
         <div class="nav-section">Management</div>
         <a href="students.php" class="<?= $current_page==='students'?'active':'' ?>"><i class="fas fa-users"></i> Students</a>
+        <a href="account_recovery.php" class="<?= $current_page==='account_recovery'?'active':'' ?>"><i class="fas fa-user-lock"></i> Account Recovery<?php if ($pendingRecoveryCount > 0): ?> <span class="badge bg-warning text-dark ms-auto"><?= $pendingRecoveryCount ?></span><?php endif; ?></a>
         <a href="manage_admins.php" class="<?= $current_page==='admins'?'active':'' ?>"><i class="fas fa-user-shield"></i> Manage Admins</a>
         <a href="manage_documents.php" class="<?= $current_page==='documents'?'active':'' ?>"><i class="fas fa-file-invoice"></i> Manage Documents</a>
         <div class="nav-section">Reports &amp; Tools</div>

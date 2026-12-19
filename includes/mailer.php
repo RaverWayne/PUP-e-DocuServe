@@ -451,3 +451,123 @@ function emailPaymentReuploadNeeded(string $firstName, string $controlNumber, st
       </p>';
     return emailWrap('Payment Re-upload Needed — ' . $controlNumber, $body);
 }
+
+// Template: Account Recovery Request Received (auto-reply to student)
+function emailRecoveryReceived(string $firstName): string
+{
+    $body = '
+      <h2 style="color:#6D1A1A;margin:0 0 16px;">Account Recovery Request Received</h2>
+      <p style="color:#333;line-height:1.6;">Hi <strong>' . htmlspecialchars($firstName) . '</strong>,</p>
+      <p style="color:#333;line-height:1.6;">
+        We received your account recovery request. Our staff will review it and respond to this email address within <strong>1&ndash;3 business days</strong>.
+      </p>
+      <p style="color:#333;line-height:1.6;">
+        If your request is approved, you will receive a password reset link at this email.
+      </p>
+      <div style="background:#FBF3DC;border:1px solid #D4A017;border-radius:6px;padding:12px 16px;margin:20px 0;font-size:12px;color:#6B625D;">
+        <strong>Note:</strong> Please check your spam or junk folder if you do not see our follow-up email in your inbox.
+      </div>';
+    return emailWrap('Account Recovery Request Received — PUP e-DocuServe', $body);
+}
+
+// Template: Account Recovery Notification to Admin
+function emailRecoveryAdminNotify(array $request, string $reviewUrl = ''): string
+{
+    $fullName = trim(($request['first_name'] ?? '') . ' ' . ($request['last_name'] ?? ''));
+    $sn = !empty($request['student_number']) ? $request['student_number'] : 'N/A (Pre-2011 / No Student No.)';
+    $btnHtml = '';
+    if ($reviewUrl !== '') {
+        $btnHtml = '
+      <div style="text-align:center;margin:24px 0;">
+        <a href="' . htmlspecialchars($reviewUrl) . '"
+           style="background:#6D1A1A;color:#ffffff;text-decoration:none;padding:12px 28px;border-radius:5px;font-weight:600;font-size:14px;display:inline-block;">
+          Review Account Recovery Requests
+        </a>
+      </div>';
+    }
+    $body = '
+      <h2 style="color:#6D1A1A;margin:0 0 16px;">New Account Recovery Request</h2>
+      <p style="color:#333;line-height:1.6;">
+        A new account recovery request has been submitted by <strong>' . htmlspecialchars($fullName) . '</strong>
+        (<strong>' . htmlspecialchars($sn) . '</strong>). Please log in to review and take action.
+      </p>
+      <table width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;font-size:13px;">
+        <tr><td style="padding:6px 0;color:#555;font-weight:600;width:160px;">Name:</td>
+            <td style="padding:6px 0;color:#333;font-weight:700;">' . htmlspecialchars($fullName) . '</td></tr>
+        <tr><td style="padding:6px 0;color:#555;font-weight:600;">Student Number:</td>
+            <td style="padding:6px 0;color:#333;">' . htmlspecialchars($sn) . '</td></tr>
+        <tr><td style="padding:6px 0;color:#555;font-weight:600;">Course:</td>
+            <td style="padding:6px 0;color:#333;">' . htmlspecialchars($request['course'] ?? '') . '</td></tr>
+        <tr><td style="padding:6px 0;color:#555;font-weight:600;">Year Admitted:</td>
+            <td style="padding:6px 0;color:#333;">' . htmlspecialchars((string)($request['year_admitted'] ?? '')) . '</td></tr>
+        <tr><td style="padding:6px 0;color:#555;font-weight:600;">Contact Email:</td>
+            <td style="padding:6px 0;color:#333;">' . htmlspecialchars($request['contact_email'] ?? '') . '</td></tr>
+      </table>' . $btnHtml;
+    return emailWrap('New Account Recovery Request — PUP e-DocuServe', $body);
+}
+
+function notifyAdminsRecoveryRequest(PDO $pdo, array $request): void
+{
+    try {
+        $stmt = $pdo->query("SELECT setting_key, setting_value FROM system_settings WHERE setting_key IN ('notify_on_new_request','notification_recipients')");
+        $cfg  = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $cfg[$row['setting_key']] = $row['setting_value'];
+        }
+        $raw = $cfg['notification_recipients'] ?? '';
+        if (trim($raw) === '') return;
+        $emails = array_filter(array_map('trim', preg_split('/[\s,;]+/', $raw)));
+
+        $appUrl = getenv('APP_URL') ?: ($_ENV['APP_URL'] ?? '');
+        if (!empty($appUrl)) {
+            $reviewUrl = rtrim($appUrl, '/') . '/admin/account_recovery.php';
+        } else {
+            $scheme    = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+            $host      = $_SERVER['HTTP_HOST'] ?? 'localhost';
+            $basePath  = rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
+            $reviewUrl = $scheme . '://' . $host . $basePath . '/admin/account_recovery.php';
+        }
+
+        $fullName = trim(($request['first_name'] ?? '') . ' ' . ($request['last_name'] ?? ''));
+        $subject  = 'New Account Recovery Request — ' . $fullName;
+        $html     = emailRecoveryAdminNotify($request, $reviewUrl);
+        foreach ($emails as $email) {
+            sendMail($pdo, $email, '', $subject, $html);
+        }
+    } catch (\Throwable $e) {
+        error_log('[mailer] notifyAdminsRecoveryRequest failed: ' . $e->getMessage());
+    }
+}
+
+// Template: Account Recovery Rejected
+function emailRecoveryRejected(string $firstName): string
+{
+    $body = '
+      <h2 style="color:#B3261E;margin:0 0 16px;">Account Recovery Request Update</h2>
+      <p style="color:#333;line-height:1.6;">Hi <strong>' . htmlspecialchars($firstName) . '</strong>,</p>
+      <p style="color:#333;line-height:1.6;">
+        We reviewed your account recovery request, but we were unable to verify your account details in our records.
+      </p>
+      <p style="color:#333;line-height:1.6;">
+        Please visit the <strong>Registrar&rsquo;s Office</strong> at PUP Bi&ntilde;an Campus in person with a valid ID so our staff can assist you with recovering your account.
+      </p>';
+    return emailWrap('Account Recovery Update — PUP e-DocuServe', $body);
+}
+
+// Template: Account Recovery — Request More Info
+function emailRecoveryMoreInfo(string $firstName, string $message): string
+{
+    $body = '
+      <h2 style="color:#6D1A1A;margin:0 0 16px;">Additional Information Needed</h2>
+      <p style="color:#333;line-height:1.6;">Hi <strong>' . htmlspecialchars($firstName) . '</strong>,</p>
+      <p style="color:#333;line-height:1.6;">
+        Regarding your account recovery request, our staff needs additional information to verify your identity:
+      </p>
+      <div style="background:#FAF8F5;border-left:4px solid #6D1A1A;padding:12px 16px;margin:20px 0;border-radius:0 6px 6px 0;color:#333;line-height:1.6;">
+        ' . nl2br(htmlspecialchars($message)) . '
+      </div>
+      <p style="color:#888;font-size:12px;line-height:1.6;">
+        Please reply to this email or submit a new account recovery request with the requested details.
+      </p>';
+    return emailWrap('Account Recovery — More Info Needed', $body);
+}
