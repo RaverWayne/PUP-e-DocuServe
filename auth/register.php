@@ -709,13 +709,21 @@ $globalErrors = $errors['_global'] ?? [];
 
                         <div class="mb-0">
                             <label for="profile_photo" class="form-label">Profile Photo <span class="req">*</span></label>
-                            <input type="file" id="profile_photo" name="profile_photo" class="form-control"
-                                accept=".jpg,.jpeg,.png,image/jpeg,image/png" required
-                                <?php if (!empty($errors['profile_photo'])): ?> aria-invalid="true" aria-describedby="err-profile_photo"<?php endif; ?>>
+                            <div class="d-flex align-items-center gap-3 p-3 border rounded" style="background:#faf8f5; border-color:#e7e2dc !important;">
+                                <div id="photoPreviewWrap" style="width:84px; height:84px; border-radius:8px; border:1px solid #ddd; background:#fff; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0;">
+                                    <i class="fas fa-user-circle" style="font-size:44px; color:#ccc;"></i>
+                                </div>
+                                <div class="flex-grow-1" style="min-width:0;">
+                                    <input type="file" id="profile_photo" name="profile_photo" class="form-control form-control-sm"
+                                        accept=".jpg,.jpeg,.png,image/jpeg,image/png" required
+                                        <?php if (!empty($errors['profile_photo'])): ?> aria-invalid="true" aria-describedby="err-profile_photo"<?php endif; ?>>
+                                    <div id="photoFileMeta" class="field-hint mt-1">JPG or PNG only, max 7MB. Clear 1x1 or 2x2 ID photo recommended.</div>
+                                    <div id="photoClientError" class="field-error" role="alert" aria-live="polite"></div>
+                                </div>
+                            </div>
                             <?php if (!empty($errors['profile_photo'])): ?>
                             <div class="field-error visible" id="err-profile_photo" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['profile_photo']) ?></div>
                             <?php endif; ?>
-                            <div class="field-hint">JPG or PNG only, max 7MB.</div>
                         </div>
 
                     </div>
@@ -762,6 +770,44 @@ if ($firstErrorField): ?>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const photoInput = document.getElementById('profile_photo');
+    const photoWrap  = document.getElementById('photoPreviewWrap');
+    const photoMeta  = document.getElementById('photoFileMeta');
+    const photoErr   = document.getElementById('photoClientError');
+
+    photoInput?.addEventListener('change', function () {
+        const f = this.files && this.files[0];
+        photoErr.textContent = '';
+        photoErr.classList.remove('visible');
+        if (!f) {
+            photoWrap.innerHTML = '<i class="fas fa-user-circle" style="font-size:44px; color:#ccc;"></i>';
+            photoMeta.textContent = 'JPG or PNG only, max 7MB. Clear 1x1 or 2x2 ID photo recommended.';
+            return;
+        }
+        if (!['image/jpeg', 'image/png'].includes(f.type)) {
+            photoErr.innerHTML = '<i class="fas fa-exclamation-circle me-1"></i>Only JPG and PNG images are allowed.';
+            photoErr.classList.add('visible');
+            this.value = '';
+            photoWrap.innerHTML = '<i class="fas fa-user-circle" style="font-size:44px; color:#ccc;"></i>';
+            return;
+        }
+        if (f.size > 7 * 1024 * 1024) {
+            photoErr.innerHTML = '<i class="fas fa-exclamation-circle me-1"></i>Profile photo exceeds 7MB limit.';
+            photoErr.classList.add('visible');
+            this.value = '';
+            photoWrap.innerHTML = '<i class="fas fa-user-circle" style="font-size:44px; color:#ccc;"></i>';
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+            photoWrap.innerHTML = '<img src="' + ev.target.result + '" alt="Profile Preview" style="width:100%;height:100%;object-fit:cover;">';
+        };
+        reader.readAsDataURL(f);
+        const sizeMB = (f.size / (1024 * 1024)).toFixed(2);
+        photoMeta.textContent = f.name + ' (' + sizeMB + ' MB)';
+    });
+</script>
 <script>
     const suffixSelect = document.getElementById('suffixSelect');
     const suffixCustom = document.getElementById('suffixCustom');

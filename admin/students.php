@@ -444,7 +444,7 @@ function openStudentProfile(s) {
         fetch('../includes/get_profile_url.php?user_id=' + s.id)
             .then(r => r.json())
             .then(data => {
-                if (data.url) photoWrap.innerHTML = '<img src="' + data.url + '" style="width:100%;height:100%;object-fit:cover;" alt="Profile">';
+                if (data.url) photoWrap.innerHTML = '<img src="' + data.url + '" style="width:100%;height:100%;object-fit:cover;" alt="Profile" onerror="this.parentNode.innerHTML=\'<i class=&quot;fas fa-user-circle&quot; style=&quot;font-size:50px;color:#ccc;&quot;></i>\';">';
             }).catch(() => {});
     }
     const vsMap = { 'Active':'success','Rejected':'danger','Pending Verification':'warning text-dark','Deleted':'secondary' };

@@ -3,10 +3,18 @@ session_start();
 require_once '../config/db.php';
 require_once __DIR__ . '/csrf.php';
 
-if (isset($_SESSION['user_id']))  { header("Location: ../student/index.php"); exit(); }
-if (isset($_SESSION['admin_id'])) { header("Location: ../admin/index.php");   exit(); }
-
 $token   = trim($_GET['token'] ?? '');
+
+if (empty($token)) {
+    if (isset($_SESSION['user_id']))  { header("Location: ../student/index.php"); exit(); }
+    if (isset($_SESSION['admin_id'])) {
+        $role = $_SESSION['admin_role'] ?? 'admin';
+        $roleDir = match($role) { 'superadmin' => 'superadmin', 'cashier' => 'cashier', default => 'admin' };
+        header("Location: ../" . $roleDir . "/index.php");
+        exit();
+    }
+}
+
 $success = '';
 $error   = '';
 $valid   = false;
