@@ -42,8 +42,8 @@ function handleTemplateUpload($pdo, $fileInputName, $settingKey, $filePrefix, $a
         $error = "The uploaded file's content doesn't match a valid $ext file.";
         return;
     }
-    if ($fileSize > 5 * 1024 * 1024) {
-        $error = "Template file must be less than 5MB.";
+    if ($fileSize > 7 * 1024 * 1024) {
+        $error = "Template file must be less than 7MB.";
         return;
     }
 
@@ -887,7 +887,7 @@ $current_page = 'export';
                     <label class="form-label">Header (Letterhead) <span style="font-weight:400; color:#888;">(top of exported PDF reports)</span></label>
                     <div style="margin-bottom:10px; font-size:12px; color:#888;">
                         <i class="fas fa-info-circle me-1"></i>
-                        Accepts PNG or JPG only. Recommended image size: 1200x300px. Max file size: 5MB.
+                        Accepts PNG or JPG only. Recommended image size: 1200x300px. Max file size: 7MB.
                     </div>
 
                     <?php
@@ -929,7 +929,7 @@ $current_page = 'export';
                     <label class="form-label">Footer <span style="font-weight:400; color:#888;">(bottom of every page — repeats automatically on multi-page reports)</span></label>
                     <div style="margin-bottom:10px; font-size:12px; color:#888;">
                         <i class="fas fa-info-circle me-1"></i>
-                        Same accepted formats as the header. Recommended image size: 1600x300px. Max file size: 5MB.
+                        Same accepted formats as the header. Recommended image size: 1600x300px. Max file size: 7MB.
                     </div>
 
                     <?php

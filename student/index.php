@@ -37,7 +37,7 @@ $announcements = $pdo->query("SELECT * FROM announcements WHERE is_active = 1 OR
 
 $upload_success = false;
 $upload_error   = '';
-$max_size       = 5 * 1024 * 1024; // 5MB
+$max_size       = 7 * 1024 * 1024; // 7MB (5MB + 2MB allowance)
 
 // POST bigger than post_max_size: PHP empties $_POST and $_FILES
 $post_overflow = $_SERVER['REQUEST_METHOD'] === 'POST'
@@ -45,20 +45,20 @@ $post_overflow = $_SERVER['REQUEST_METHOD'] === 'POST'
     && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0;
 
 if ($post_overflow) {
-    $upload_error = "The file is too large. Maximum allowed size is 5MB.";
+    $upload_error = "The file is too large. Maximum allowed size is 7MB.";
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['profile_photo'])) {
     csrf_verify();
     $file      = $_FILES['profile_photo'];
     $ext_check = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
 
     if ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE) {
-        $upload_error = "The file is too large. Maximum allowed size is 5MB.";
+        $upload_error = "The file is too large. Maximum allowed size is 7MB.";
     } elseif ($file['error'] === UPLOAD_ERR_NO_FILE) {
         $upload_error = "Please choose a file to upload.";
     } elseif ($file['error'] !== UPLOAD_ERR_OK) {
         $upload_error = "Upload failed. Please try again.";
     } elseif ($file['size'] > $max_size) {
-        $upload_error = "The file is too large. Maximum allowed size is 5MB.";
+        $upload_error = "The file is too large. Maximum allowed size is 7MB.";
     } elseif (!in_array($ext_check, ['jpg', 'jpeg', 'png'])
         || !in_array((new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']), ['image/jpeg', 'image/png'])) {
         $upload_error = "Only JPG and PNG files are allowed.";
@@ -395,14 +395,14 @@ if ($post_overflow) {
                         <button type="button" class="btn-upload" onclick="document.getElementById('photoInput').click()">
                             <i class="fas fa-camera me-1"></i> Upload
                         </button>
-                        <div class="upload-hint">JPG/PNG only, max 5MB.</div>
+                        <div class="upload-hint">JPG/PNG only, max 7MB.</div>
                     </form>
                     <script>
                     document.getElementById('photoInput').addEventListener('change', function () {
                         const f = this.files[0];
                         if (!f) return;
-                        if (f.size > 5 * 1024 * 1024) {
-                            UI.alert({ title: 'Notice', message: 'The file is too large. Maximum allowed size is 5MB.', type: 'warning' });
+                        if (f.size > 7 * 1024 * 1024) {
+                            UI.alert({ title: 'Notice', message: 'The file is too large. Maximum allowed size is 7MB.', type: 'warning' });
                             this.value = '';
                             return;
                         }

@@ -17,7 +17,7 @@ $stmt = $pdo->prepare("SELECT * FROM admins WHERE id = ?");
 $stmt->execute([$admin_id]);
 $admin = $stmt->fetch();
 
-$max_size = 5 * 1024 * 1024; // 5MB
+$max_size = 7 * 1024 * 1024; // 7MB (5MB + 2MB allowance)
 
 // POST larger than post_max_size: PHP empties $_POST and $_FILES (CSRF token is lost too)
 $post_overflow = $_SERVER['REQUEST_METHOD'] === 'POST'
@@ -25,7 +25,7 @@ $post_overflow = $_SERVER['REQUEST_METHOD'] === 'POST'
     && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0;
 
 if ($post_overflow) {
-    $error = "The file is too large. Maximum allowed size is 5MB.";
+    $error = "The file is too large. Maximum allowed size is 7MB.";
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
 
@@ -34,11 +34,11 @@ if ($post_overflow) {
         $ext  = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
 
         if ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE) {
-            $error = "The file is too large. Maximum allowed size is 5MB.";
+            $error = "The file is too large. Maximum allowed size is 7MB.";
         } elseif ($file['error'] !== UPLOAD_ERR_OK) {
             $error = "Upload failed. Please try again.";
         } elseif ($file['size'] > $max_size) {
-            $error = "The file is too large. Maximum allowed size is 5MB.";
+            $error = "The file is too large. Maximum allowed size is 7MB.";
         } elseif (!in_array($ext, ['jpg', 'jpeg', 'png'])
             || !in_array((new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']), ['image/jpeg', 'image/png'])) {
             $error = "Only JPG and PNG files are allowed.";
@@ -181,7 +181,7 @@ if ($post_overflow) {
                                     <i class="fas fa-upload me-1"></i>Upload
                                 </button>
                             </div>
-                            <div style="font-size:11px; color:#aaa; margin-top:2px;">JPG/PNG only, max 5MB.</div>
+                            <div style="font-size:11px; color:#aaa; margin-top:2px;">JPG/PNG only, max 7MB.</div>
                         </form>
                     </div>
                 </div>
@@ -291,8 +291,8 @@ if (confirmInput) confirmInput.addEventListener('input', checkPasswordComplexity
 document.getElementById('photoInput')?.addEventListener('change', function () {
     const f = this.files[0];
     if (!f) return;
-    if (f.size > 5 * 1024 * 1024) {
-        UI.alert({ title: 'Notice', message: 'The file is too large. Maximum allowed size is 5MB.', type: 'warning' });
+    if (f.size > 7 * 1024 * 1024) {
+        UI.alert({ title: 'Notice', message: 'The file is too large. Maximum allowed size is 7MB.', type: 'warning' });
         this.value = '';
     } else if (!/\.(jpe?g|png)$/i.test(f.name)) {
         UI.alert({ title: 'Notice', message: 'Only JPG and PNG files are allowed.', type: 'warning' });

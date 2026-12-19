@@ -37,7 +37,7 @@ $upload_success = false;
 $upload_error   = '';
 $cancel_success = false;
 $cancel_error   = '';
-$max_size       = 10 * 1024 * 1024; // 10MB
+$max_size       = 12 * 1024 * 1024; // 12MB (10MB + 2MB allowance)
 
 // POST bigger than post_max_size: PHP empties $_POST and $_FILES, which also
 // makes csrf_verify() fail. Detect it first and show a clear message instead.
@@ -46,7 +46,7 @@ $post_overflow = $_SERVER['REQUEST_METHOD'] === 'POST'
     && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0;
 
 if ($post_overflow) {
-    $upload_error = "The file is too large. Maximum allowed size is 10MB.";
+    $upload_error = "The file is too large. Maximum allowed size is 12MB.";
 }
 
 if (!$post_overflow && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cancel_request_id'])) {
@@ -102,13 +102,13 @@ if (!$post_overflow && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['b
     } elseif ($dupRef) {
         $upload_error = "This Transaction / Reference Number has already been used on another request.";
     } elseif ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE) {
-        $upload_error = "The file is too large. Maximum allowed size is 10MB.";
+        $upload_error = "The file is too large. Maximum allowed size is 12MB.";
     } elseif ($file['error'] === UPLOAD_ERR_NO_FILE) {
         $upload_error = "Please choose a file to upload.";
     } elseif ($file['error'] !== UPLOAD_ERR_OK) {
         $upload_error = "Upload failed. Please try again.";
     } elseif ($file['size'] > $max_size) {
-        $upload_error = "The file is too large. Maximum allowed size is 10MB.";
+        $upload_error = "The file is too large. Maximum allowed size is 12MB.";
     } elseif (!in_array($file['type'], $allowed) || !in_array($ext_check, ['jpg', 'jpeg', 'png', 'pdf'])) {
         $upload_error = "Only JPG, PNG, and PDF files are allowed.";
     } elseif (!in_array($detectedMime, ['image/jpeg', 'image/png', 'application/pdf'])) {
@@ -467,7 +467,7 @@ $feedback_mode = $pdo->query("SELECT setting_value FROM system_settings WHERE se
                     </div>
                     <input type="file" name="bank_slip" id="uploadFileInput" class="form-control" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" required style="font-size:0.85rem;">
                     <div id="uploadFileError" class="upload-file-error"></div>
-                    <div style="font-size:0.75rem; color:#64748B; margin-top:0.3rem;">Accepted: JPG, PNG, PDF. Max file size: 10MB.</div>
+                    <div style="font-size:0.75rem; color:#64748B; margin-top:0.3rem;">Accepted: JPG, PNG, PDF. Max file size: 12MB.</div>
                     <div class="upload-progress-wrap" id="uploadProgressWrap">
                         <div class="d-flex justify-content-between small mb-1"><span>Uploading...</span><span id="uploadProgressText">0%</span></div>
                         <div class="progress" style="height:0.5rem;">
@@ -520,7 +520,7 @@ $feedback_mode = $pdo->query("SELECT setting_value FROM system_settings WHERE se
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script src="../assets/js/ui.js"></script>
 <script>
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // keep in sync with $max_size in PHP
+const MAX_UPLOAD_BYTES = 12 * 1024 * 1024; // keep in sync with $max_size in PHP
 
 // Escape text before putting it into innerHTML
 function esc(s) {
@@ -673,7 +673,7 @@ function clearUploadError() {
 function checkUploadFile() {
     const f = uploadInput.files[0];
     if (!f) return '';
-    if (f.size > MAX_UPLOAD_BYTES) return 'The file is too large. Maximum allowed size is 10MB.';
+    if (f.size > MAX_UPLOAD_BYTES) return 'The file is too large. Maximum allowed size is 12MB.';
     if (!/\.(jpe?g|png|pdf)$/i.test(f.name)) return 'Only JPG, PNG, and PDF files are allowed.';
     return '';
 }

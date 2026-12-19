@@ -2,6 +2,7 @@
 session_start();
 require_once '../config/db.php';
 require_once '../includes/mailer.php';
+require_once '../includes/cloudinary.php';
 require_once __DIR__ . '/csrf.php';
 
 $errors = [];
@@ -154,8 +155,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['date_of_graduation'] = "Year of graduation is required.";
     }
 
+    // Required profile photo validation (JPG/PNG, max 7MB = 5MB + 2MB allowance)
+    $max_photo_size = 7 * 1024 * 1024;
+    $photo_file     = $_FILES['profile_photo'] ?? null;
+    $photo_ext      = $photo_file ? strtolower(pathinfo($photo_file['name'] ?? '', PATHINFO_EXTENSION)) : '';
+    if (!$photo_file || $photo_file['error'] === UPLOAD_ERR_NO_FILE) {
+        $errors['profile_photo'] = "Profile photo is required.";
+    } elseif ($photo_file['error'] === UPLOAD_ERR_INI_SIZE || $photo_file['error'] === UPLOAD_ERR_FORM_SIZE || $photo_file['size'] > $max_photo_size) {
+        $errors['profile_photo'] = "Profile photo is too large. Maximum allowed size is 7MB.";
+    } elseif ($photo_file['error'] !== UPLOAD_ERR_OK) {
+        $errors['profile_photo'] = "Profile photo upload failed. Please try again.";
+    } elseif (!in_array($photo_ext, ['jpg', 'jpeg', 'png'], true)
+        || !in_array((new finfo(FILEINFO_MIME_TYPE))->file($photo_file['tmp_name']), ['image/jpeg', 'image/png'], true)) {
+        $errors['profile_photo'] = "Profile photo must be a valid JPG or PNG image.";
+    }
+
     if (empty($errors)) {
         try {
+                // Upload profile photo now that all fields passed validation
+                $savedPhotoPath = null;
+                $photoToken     = 'reg_' . bin2hex(random_bytes(8)) . '_' . time();
+                $cloudinary     = getCloudinary();
+                if ($cloudinary !== null) {
+                    try {
+                        $uploadResult = $cloudinary->uploadApi()->upload($photo_file['tmp_name'], [
+                            'folder'          => 'edocuserve/profiles/students',
+                            'type'            => 'upload',
+                            'public_id'       => $photoToken,
+                            'resource_type'   => 'image',
+                            'allowed_formats' => ['jpg', 'jpeg', 'png'],
+                        ]);
+                        $savedPhotoPath = $uploadResult['public_id'];
+                    } catch (\Exception $e) {
+                        error_log('Registration profile upload failed: ' . $e->getMessage());
+                        $errors['profile_photo'] = "Failed to upload profile photo. Please try again.";
+                    }
+                } else {
+                    $filename = $photoToken . '.' . $photo_ext;
+                    $dest     = '../assets/uploads/' . $filename;
+                    if (!is_dir('../assets/uploads/')) mkdir('../assets/uploads/', 0755, true);
+                    if (move_uploaded_file($photo_file['tmp_name'], $dest)) {
+                        $savedPhotoPath = $filename;
+                    } else {
+                        $errors['profile_photo'] = "Failed to save profile photo. Please try again.";
+                    }
+                }
+
+                if (empty($errors)) {
                 $hashed_password = password_hash($password, PASSWORD_BCRYPT);
 
                 // Store all form data as JSON — do NOT insert into users yet.
@@ -180,6 +226,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'hs_year_grad'   => $hs_year_grad ?: null,
                     'elementary'     => $elementary,
                     'elem_year_grad' => $elem_year_grad ?: null,
+                    'profile_photo'  => $savedPhotoPath,
                 ]);
 
                 $token     = bin2hex(random_bytes(32)); // 64-char secure token
@@ -212,6 +259,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } catch (Throwable $e) {
                     error_log('Verification email send failed: ' . $e->getMessage());
                 }
+                } // end if empty($errors) after photo upload
 
             } catch (PDOException $e) {
                 error_log('Email verification store failed: ' . $e->getMessage());
@@ -342,7 +390,7 @@ $globalErrors = $errors['_global'] ?? [];
         <?php endif; ?>
     <?php endif; ?>
 
-    <form method="POST" action="">
+    <form method="POST" action="" enctype="multipart/form-data">
         <?= csrf_field() ?>
         <div class="row g-4">
 
@@ -648,7 +696,7 @@ $globalErrors = $errors['_global'] ?? [];
                             <?php endif; ?>
                         </div>
 
-                        <div class="mb-0">
+                        <div class="mb-3">
                             <label class="form-label">Permanent Address <span class="req">*</span></label>
                             <textarea name="address" id="address" class="form-control" rows="3"
                                 placeholder="No. | Street | Barangay | City/Town | Zip Code"
@@ -657,6 +705,17 @@ $globalErrors = $errors['_global'] ?? [];
                             <div class="field-error visible" id="err-address" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['address']) ?></div>
                             <?php endif; ?>
                             <div class="field-hint">No. | Street | Barangay | City/Town | Zip Code</div>
+                        </div>
+
+                        <div class="mb-0">
+                            <label for="profile_photo" class="form-label">Profile Photo <span class="req">*</span></label>
+                            <input type="file" id="profile_photo" name="profile_photo" class="form-control"
+                                accept=".jpg,.jpeg,.png,image/jpeg,image/png" required
+                                <?php if (!empty($errors['profile_photo'])): ?> aria-invalid="true" aria-describedby="err-profile_photo"<?php endif; ?>>
+                            <?php if (!empty($errors['profile_photo'])): ?>
+                            <div class="field-error visible" id="err-profile_photo" role="alert" aria-live="polite"><i class="fas fa-exclamation-circle me-1"></i><?= htmlspecialchars($errors['profile_photo']) ?></div>
+                            <?php endif; ?>
+                            <div class="field-hint">JPG or PNG only, max 7MB.</div>
                         </div>
 
                     </div>
@@ -687,7 +746,7 @@ $globalErrors = $errors['_global'] ?? [];
 
 <?php
 $firstErrorField = null;
-foreach (['student_number','email','confirm_email','password','confirm_password','mobile_number','last_name','first_name','middle_name','date_of_birth','address','program_status','course','year_admitted'] as $f) {
+foreach (['student_number','email','confirm_email','password','confirm_password','mobile_number','last_name','first_name','middle_name','date_of_birth','address','profile_photo','program_status','course','year_admitted'] as $f) {
     if (!empty($errors[$f])) { $firstErrorField = $f; break; }
 }
 if ($firstErrorField): ?>

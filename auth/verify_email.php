@@ -53,14 +53,14 @@ if (empty($token)) {
                         mobile_number, course,
                         year_admitted, date_of_graduation, admitted_as, program_status,
                         high_school, hs_year_grad, elementary, elem_year_grad,
-                        verification_status
+                        profile_photo, verification_status
                     ) VALUES (
                         ?, ?, ?, ?, ?,
                         ?, ?, ?, ?,
                         ?, ?,
                         ?, ?, ?, ?,
                         ?, ?, ?, ?,
-                        'Pending Verification'
+                        ?, 'Pending Verification'
                     )
                 ")->execute([
                     $formData['student_number'],
@@ -82,6 +82,7 @@ if (empty($token)) {
                     $formData['hs_year_grad'],
                     $formData['elementary'],
                     $formData['elem_year_grad'],
+                    $formData['profile_photo'] ?? null,
                 ]);
 
                 // Notify admins — failure must never block the user

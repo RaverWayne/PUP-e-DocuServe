@@ -115,6 +115,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } else {
                     $pdo->prepare("DELETE FROM login_attempts WHERE ip_address = ? OR email = ?")->execute([$ip, $email]);
 
+                    session_regenerate_id(true);
                     $_SESSION['user_id']                  = $user['id'];
                     $_SESSION['user_name']                = $user['first_name'] . ' ' . $user['last_name'];
                     $_SESSION['user_email']               = $user['email'];
@@ -136,6 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($admin && password_verify($password, $admin['password'])) {
                     $pdo->prepare("DELETE FROM login_attempts WHERE ip_address = ? OR email = ?")->execute([$ip, $email]);
 
+                    session_regenerate_id(true);
                     $_SESSION['admin_id']      = $admin['id'];
                     $_SESSION['admin_name']    = $admin['name'];
                     $_SESSION['admin_role']    = $admin['role'];

@@ -34,5 +34,5 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction
 # Expose port
 EXPOSE 8080
 
-# Start PHP built-in server
-CMD ["sh", "-c", "php -c /app/php.ini -S 0.0.0.0:${PORT:-8080} -t ."]
+# Start PHP built-in server with security router
+CMD ["sh", "-c", "php -c /app/php.ini -S 0.0.0.0:${PORT:-8080} -t . router.php"]

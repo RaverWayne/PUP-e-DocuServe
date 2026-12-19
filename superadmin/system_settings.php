@@ -45,8 +45,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
         $finfo = new finfo(FILEINFO_MIME_TYPE);
         $mime  = $finfo->file($file['tmp_name']);
-        if (!isset($allowed[$ext]) || $mime !== $allowed[$ext] || $file['size'] > 10 * 1024 * 1024) {
-            $error = 'GCash QR must be JPG/PNG under 10MB.';
+        if (!isset($allowed[$ext]) || $mime !== $allowed[$ext] || $file['size'] > 12 * 1024 * 1024) {
+            $error = 'GCash QR must be JPG/PNG under 12MB.';
         } else {
             require_once '../includes/cloudinary.php';
             $cloudinary = getCloudinary();
@@ -242,7 +242,7 @@ $current_page = 'settings';
                             <input type="text" name="gcash_number" class="form-control" value="<?= htmlspecialchars($settings['gcash_number'] ?? '') ?>" placeholder="e.g. 09xx xxx xxxx">
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">GCash QR Code <span style="font-weight:400; color:#888;">(JPG/PNG, max 10MB)</span></label>
+                            <label class="form-label">GCash QR Code <span style="font-weight:400; color:#888;">(JPG/PNG, max 12MB)</span></label>
                             <input type="file" name="gcash_qr_image" class="form-control" accept=".jpg,.jpeg,.png">
                             <?php if (!empty($settings['gcash_qr_path'])): ?>
                                 <div style="margin-top:6px;"><img src="<?= htmlspecialchars($settings['gcash_qr_path']) ?>" style="max-height:120px; border:1px solid #ddd; border-radius:6px;" alt="GCash QR"></div>
